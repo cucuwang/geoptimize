@@ -19,7 +19,7 @@ All notable user-visible changes will be documented here. The project follows Se
 
 ### Security
 
-- Updated the locked `ws` (pulled in by `puppeteer-core`) from 8.21.3 to 8.23.2 to address GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong responses). The published `puppeteer-core` range already allows the patched version, so installs that resolve fresh dependencies pick it up without a manifest change.
+- Updated the locked `ws` (pulled in by `puppeteer-core`) from 8.21.3 to 8.23.2 to address GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong responses). The published dependency range (`ws: ^8.21.3` via `puppeteer-core`) allows patched `ws` versions, so no manifest change is needed. Consumers with an affected `ws` version in their own lockfile need to update that resolution.
 
 ## 0.12.0 (2026-10-18)
 
