@@ -17,6 +17,10 @@ All notable user-visible changes will be documented here. The project follows Se
 - Report JSON-LD parse errors as `scan` warnings instead of the misleading "No JSON-LD structured data found" note, and point to `audit-build` for the syntax check. Readiness scores remain unchanged.
 - Fixed pre-commit scoring of staged HTML and Markdown by preserving temporary file names and extensions; failed scans now emit a warning with the first stderr line instead of silently skipping the file. Staged names with brackets or non-ASCII characters are no longer globbed or quoted away.
 
+### Security
+
+- Updated the locked `ws` (pulled in by `puppeteer-core`) from 8.21.3 to 8.23.2 to address GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong responses). The published `puppeteer-core` range already allows the patched version, so installs that resolve fresh dependencies pick it up without a manifest change.
+
 ## 0.12.0 (2026-10-18)
 
 ### Fixed
