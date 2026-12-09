@@ -2,6 +2,25 @@
 
 All notable user-visible changes will be documented here. The project follows Semantic Versioning after the v0.6 evidence baseline is released.
 
+## Unreleased
+
+### Added
+
+- Added `scan --fail-under <score>` to gate the deterministic overall score. Complete reports remain on stdout and threshold explanations on stderr.
+- Shared JSON-LD structural diagnostics include source lines, block numbers and object or graph paths. The build audit reports missing context or type and other new structural diagnostics as warnings; malformed JSON and invalid roots remain failures. In `scan` and `audit`, malformed JSON and missing or empty `@context`/`@type` stay warnings, while non-object roots or graph entries and context or type values of the wrong kind (for example a number) are reported as critical issues.
+
+### Fixed
+
+- Propagate directory scan failures, exclude fenced Markdown code from content extraction, fall back from non-string titles, and handle whitespace in robots parameters.
+- Reject oversized Action score thresholds before scanning without integer overflow.
+
+- Report JSON-LD parse errors as `scan` warnings instead of the misleading "No JSON-LD structured data found" note, and point to `audit-build` for the syntax check. Readiness scores remain unchanged.
+- Fixed pre-commit scoring of staged HTML and Markdown by preserving temporary file names and extensions; failed scans now emit a warning with the first stderr line instead of silently skipping the file. Staged names with brackets or non-ASCII characters are no longer globbed or quoted away.
+
+### Security
+
+- Updated the locked `ws` (pulled in by `puppeteer-core`) from 8.21.3 to 8.23.2 to address GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong responses). The published dependency range (`ws: ^8.21.3` via `puppeteer-core`) allows patched `ws` versions, so no manifest change is needed. Consumers with an affected `ws` version in their own lockfile need to update that resolution.
+
 ## 0.12.0 (2026-10-18)
 
 ### Fixed
