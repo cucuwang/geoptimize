@@ -2,6 +2,12 @@
 
 All notable user-visible changes will be documented here. The project follows Semantic Versioning after the v0.6 evidence baseline is released.
 
+## Unreleased
+
+### Fixed
+
+- The release workflow verifies the public npm package and GitHub Release in a separate job with read-only permissions, and the public verifier sends `GH_TOKEN` or `GITHUB_TOKEN` (on stdin, never in the command line) to the GitHub Release lookup. Anonymous lookups from shared CI runners could return HTTP 403 and mark a successful release as failed.
+
 ## 0.13.0 (2026-12-20)
 
 ### Changed

@@ -55,6 +55,13 @@ already-tested tarball; the candidate gates have executed explicitly. Never bypa
 
 ## Publication verification
 
+In the v0.13.0 run (50621216882) every publication step succeeded, but the final
+in-workflow check failed: the verifier queried the GitHub Release anonymously and the
+API returned HTTP 403 on the shared runner. The release was not published again; the
+public verifier below passed when run locally. Later releases run this check in a
+separate `verify` job that has only `contents: read` and sends the workflow token
+with the Release lookup.
+
 Read back the release workflow, non-draft immutable GitHub Release, signed tag,
 npm `latest`, and exact `geoptimize@0.13.0` package. Download the released tarball,
 `SHA256SUMS`, and `geoptimize-0.13.0.spdx.json`, then check their actual bytes.

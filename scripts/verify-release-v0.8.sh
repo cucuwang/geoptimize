@@ -180,8 +180,19 @@ else
   fail "$EXPECTED_TAG points to ${tag_commit:-missing}; expected $EXPECTED_COMMIT"
 fi
 
-release_status=$(curl -sS -o "$RELEASE_JSON" -w '%{http_code}' \
-  "https://api.github.com/repos/$REPOSITORY/releases/tags/$EXPECTED_TAG" || true)
+# Anonymous API requests from shared CI runners can be rate limited (HTTP 403).
+# When GH_TOKEN or GITHUB_TOKEN is set, send it on stdin so it never appears in argv.
+RELEASE_API_URL="https://api.github.com/repos/$REPOSITORY/releases/tags/$EXPECTED_TAG"
+github_token=${GH_TOKEN:-${GITHUB_TOKEN:-}}
+if [ -n "$github_token" ]; then
+  release_status=$(printf 'Authorization: Bearer %s\n' "$github_token" \
+    | curl -sS -o "$RELEASE_JSON" -w '%{http_code}' -H 'Accept: application/vnd.github+json' -H @- \
+      "$RELEASE_API_URL" || true)
+else
+  release_status=$(curl -sS -o "$RELEASE_JSON" -w '%{http_code}' -H 'Accept: application/vnd.github+json' \
+    "$RELEASE_API_URL" || true)
+fi
+unset github_token
 if [ "$release_status" = "200" ]; then
   release_state=$(jq -r '[.tag_name, (.draft | tostring), (.prerelease | tostring)] | @tsv' "$RELEASE_JSON")
   if [ "$release_state" = "$EXPECTED_TAG"$'\tfalse\tfalse' ]; then
