@@ -93,10 +93,11 @@
   },
   "dependencies": {
     "chalk": "^6.0.0",
-    "puppeteer-core": "^25.10.0",
     "cheerio": "^1.2.0",
     "commander": "^15.0.0",
-    "gray-matter": "^4.0.3"
+    "gray-matter": "^4.0.3",
+    "puppeteer-core": "^25.10.0",
+    "undici": "^7.30.5"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

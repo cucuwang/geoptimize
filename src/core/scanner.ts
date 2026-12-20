@@ -19,9 +19,10 @@ import type {
   ScanOptions,
 } from './types.js';
 import { allRules } from './rules.js';
-import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname, shouldDisableChromeSandbox } from './url-safety.js';
+import { withoutFencedCode } from './markdown-text.js';
+import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, guardedFetch, isBlockedHostname, shouldDisableChromeSandbox } from './url-safety.js';
 import { extractJsonLd } from './json-ld.js';
-export const SCORING_VERSION = 'readiness-v0.6.1-details-v1';
+export const SCORING_VERSION = 'readiness-v0.6.2-details-v1';
 
 // ── Parsers ────────────────────────────────────────────────────────
 
@@ -56,9 +57,10 @@ export function parseHtml(html: string, url: string): ParsedDocument {
   const metaTagValues: Record<string, string[]> = {};
   $('meta').each((_, el) => {
     const declaredName = $(el).attr('name') || '';
-    const name = declaredName || $(el).attr('property') || '';
+    // Meta names are case-insensitive; keep the first non-empty value per name.
+    const name = (declaredName || $(el).attr('property') || '').trim().toLowerCase();
     const content = $(el).attr('content') || '';
-    if (name && content) metaTags[name] = content;
+    if (name && content && !(name in metaTags)) metaTags[name] = content;
     if (declaredName && content) {
       const normalizedName = declaredName.trim().toLowerCase();
       const values = metaTagValues[normalizedName] ?? [];
@@ -107,25 +109,6 @@ export function parseHtml(html: string, url: string): ParsedDocument {
     canonicalLinks,
     rawText,
   };
-}
-
-function withoutFencedCode(content: string): string {
-  let fence: { marker: string; length: number } | undefined;
-  return content.split(/\r?\n/).map((line) => {
-    if (fence) {
-      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
-      if (closing && closing[1][0] === fence.marker && closing[1].length >= fence.length) {
-        fence = undefined;
-      }
-      return '';
-    }
-    const opening = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-    if (opening && !(opening[1][0] === '`' && opening[2].includes('`'))) {
-      fence = { marker: opening[1][0], length: opening[1].length };
-      return '';
-    }
-    return line;
-  }).join('\n');
 }
 
 export function parseMarkdown(md: string, url: string): ParsedDocument {
@@ -368,7 +351,7 @@ async function fetchWithSafeRedirects(
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
     await assertPublicUrl(currentUrl);
-    const response = await fetch(currentUrl, { ...init, redirect: 'manual' });
+    const response = await guardedFetch(currentUrl, { ...init, redirect: 'manual' });
     if (response.status < 300 || response.status >= 400) {
       return { response, finalUrl: currentUrl.toString(), redirects };
     }

@@ -4,6 +4,14 @@ All notable user-visible changes will be documented here. The project follows Se
 
 ## Unreleased
 
+### Changed
+
+- Readiness scoring advances to `readiness-v0.6.2-details-v1`. Rule weights are unchanged, but four rules now read pages more accurately, so scores can change for the same content. Detailed reports from `readiness-v0.6.0-details-v1` and `readiness-v0.6.1-details-v1` remain readable; comparisons across versions report no deltas.
+  - Meta names are matched case-insensitively, and the first non-empty value of a repeated name is kept (`ParsedDocument.metaTags` keys are now lower case). `<meta name="Description">` counts as a description, and `robots-txt-ai-config` reads every `robots` and `googlebot` value, including `none`, so an upper-case, duplicated or googlebot-only `noindex` is no longer missed. Parameter values such as `max-image-preview: none` are not read as `none`.
+  - `keyword-stuffing-detection` compares whole words and ignores common function words, so natural prose that repeats `to` or `in` is no longer flagged.
+  - `attribution` reads Markdown frontmatter `author`/`authors` and `date`/`published`/`publishDate`/`datePublished`/`pubDate`.
+  - `list-usage` recognizes `<ul>`/`<ol>` with attributes or in upper case, and ignores Markdown list markers in frontmatter and fenced code.
+
 ### Added
 
 - Added `scan --fail-under <score>` to gate the deterministic overall score. Complete reports remain on stdout and threshold explanations on stderr.
@@ -27,7 +35,7 @@ All notable user-visible changes will be documented here. The project follows Se
 
 ### Security
 
-- URL scanning (`scan`, `audit`, `audit-site`, and the `--multi-ai` page fetch) now rejects non-public addresses that the old pattern missed: `[::1]`, `[::]`, `localhost.` and `*.localhost`, `0.0.0.0`, IPv4-mapped and NAT64 IPv6 literals, IPv6 link-local and unique-local ranges, CGNAT, multicast and reserved IPv4 ranges. Hostnames are also resolved before each request and each redirect hop, and a hostname that resolves to a non-public address is rejected. The resolved address is not pinned for the connection, so DNS answers that change between the check and the request are not covered. The `--multi-ai` path previously fetched the page a second time with automatic redirects and no address check.
+- URL scanning (`scan`, `audit`, `audit-site`, and the `--multi-ai` page fetch) now rejects non-public addresses that the old pattern missed: `[::1]`, `[::]`, `localhost.` and `*.localhost`, `0.0.0.0`, IPv4-mapped and NAT64 IPv6 literals, IPv6 link-local and unique-local ranges, CGNAT, multicast and reserved IPv4 ranges. Hostnames are also resolved before each request and each redirect hop, and a hostname that resolves to a non-public address is rejected. Requests pass an `undici` dispatcher to the global `fetch`; its connect lookup refuses non-public addresses, so the address the socket connects to is the one that was checked: a DNS answer that changes after the up-front check (DNS rebinding) cannot redirect the request to a private network. A replaced `globalThis.fetch` (for example in tests) still receives every request, and keeps the check only if it forwards the `dispatcher` option. `undici` is now a direct dependency (`^7.30.5`, already installed through `cheerio`). Browser rendering still checks only literal addresses. The `--multi-ai` path previously fetched the page a second time with automatic redirects and no address check.
 - Browser rendering of script-heavy pages keeps Chrome's sandbox unless the process runs as root or `GEO_CHROME_NO_SANDBOX=1` is set, and requests made by the rendered page (redirects and subresources) to non-public literal addresses are aborted.
 - Updated the locked `ws` (pulled in by `puppeteer-core`) from 8.21.3 to 8.23.2 to address GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong responses). The published dependency range (`ws: ^8.21.3` via `puppeteer-core`) allows patched `ws` versions, so no manifest change is needed. Consumers with an affected `ws` version in their own lockfile need to update that resolution.
 

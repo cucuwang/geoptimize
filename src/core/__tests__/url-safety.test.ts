@@ -1,5 +1,15 @@
-import { describe, expect, it } from 'vitest';
-import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname, shouldDisableChromeSandbox } from '../url-safety.js';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import {
+  assertPublicUrl,
+  BLOCKED_ADDRESS_MESSAGE,
+  createGuardedAgent,
+  createGuardedLookup,
+  guardedFetch,
+  isBlockedHostname,
+  shouldDisableChromeSandbox,
+} from '../url-safety.js';
 
 const hostOf = (raw: string) => new URL(raw).hostname;
 
@@ -71,5 +81,77 @@ describe('shouldDisableChromeSandbox', () => {
     expect(shouldDisableChromeSandbox({}, undefined)).toBe(false);
     expect(shouldDisableChromeSandbox({}, 0)).toBe(true);
     expect(shouldDisableChromeSandbox({ GEO_CHROME_NO_SANDBOX: '1' }, 501)).toBe(true);
+  });
+});
+
+describe('connection-time address guard', () => {
+  let server: Server;
+  let port = 0;
+  let requests = 0;
+
+  beforeAll(async () => {
+    server = createServer((_request, response) => {
+      requests += 1;
+      response.end('reached');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  // Stands in for DNS: the first answer is public, the one used to connect is loopback.
+  function rebindingResolver() {
+    let calls = 0;
+    return (_hostname: string, _options: object, callback: (error: null, addresses: Array<{ address: string; family: number }>) => void) => {
+      calls += 1;
+      callback(null, [{ address: calls === 1 ? '93.184.215.14' : '127.0.0.1', family: 4 }]);
+    };
+  }
+
+  it('refuses to connect when the address resolved at connect time is private', async () => {
+    const before = requests;
+    const resolve = rebindingResolver();
+    // The up-front check sees the public answer and lets the request proceed.
+    await expect(assertPublicUrl(new URL(`http://rebind.test:${port}/`), async (host) => new Promise((done) => {
+      resolve(host, {}, (_error, addresses) => done(addresses.map((entry) => entry.address)));
+    }))).resolves.toBeUndefined();
+
+    const agent = createGuardedAgent(createGuardedLookup(resolve));
+    try {
+      await expect(guardedFetch(new URL(`http://rebind.test:${port}/`), {}, agent)).rejects.toThrow(BLOCKED_ADDRESS_MESSAGE);
+    } finally {
+      await agent.close();
+    }
+    expect(requests).toBe(before);
+  });
+
+  it('connects through the same agent when the policy allows the resolved address', async () => {
+    const agent = createGuardedAgent(createGuardedLookup(
+      (_hostname, _options, callback) => callback(null, [{ address: '127.0.0.1', family: 4 }]),
+      () => false,
+    ));
+    try {
+      const response = await guardedFetch(new URL(`http://allowed.test:${port}/`), {}, agent);
+      expect(await response.text()).toBe('reached');
+    } finally {
+      await agent.close();
+    }
+  });
+
+  it('passes DNS errors through unchanged', async () => {
+    const lookup = createGuardedLookup((_hostname, _options, callback) => {
+      callback(Object.assign(new Error('getaddrinfo ENOTFOUND missing.test'), { code: 'ENOTFOUND' }), []);
+    });
+    const error = await new Promise<NodeJS.ErrnoException | null>((done) => lookup('missing.test', {}, (err) => done(err)));
+    expect(error?.code).toBe('ENOTFOUND');
+  });
+
+  it('answers single-address lookups for callers that do not request all addresses', async () => {
+    const lookup = createGuardedLookup((_hostname, _options, callback) => callback(null, [{ address: '93.184.215.14', family: 4 }]));
+    const result = await new Promise<unknown[]>((done) => lookup('example.com', { all: false }, (...args) => done(args)));
+    expect(result).toEqual([null, '93.184.215.14', 4]);
   });
 });

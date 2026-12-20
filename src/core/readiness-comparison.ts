@@ -8,12 +8,14 @@ const dimensions = [
   ['contentDensity', 'Content Density', 15],
 ] as const;
 
+// Earlier versions used the same rule roster and aggregation, but different
+// evaluators. Keep their saved reports readable while withholding deltas.
+const readableEarlierScoringVersions = new Set(['readiness-v0.6.0-details-v1', 'readiness-v0.6.1-details-v1']);
+
 /** Verify opt-in evidence against the versioned rule roster and original aggregation. */
 export function validateReadinessDetails(report: ScanReport): void {
-  // v0.6.0 used the same rule roster and aggregation, but different evaluators.
-  // Keep its saved reports readable while withholding cross-version deltas.
-  validateVersionedReadinessDetails(report, report?.scoringVersion === 'readiness-v0.6.0-details-v1'
-    ? report.scoringVersion : SCORING_VERSION);
+  validateVersionedReadinessDetails(report, readableEarlierScoringVersions.has(report?.scoringVersion ?? '')
+    ? report.scoringVersion! : SCORING_VERSION);
 }
 
 function validateVersionedReadinessDetails(report: ScanReport, scoringVersion: string): void {
