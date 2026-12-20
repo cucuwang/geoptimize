@@ -9,6 +9,12 @@ vi.mock('node:dns/promises', () => ({
   lookup: async (host: string) => [{ address: host.endsWith('.private.test') ? '10.0.0.5' : '93.184.215.14', family: 4 }],
 }));
 
+// Route the guarded undici fetch through the global fetch these tests stub.
+vi.mock('undici', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('undici')>()),
+  fetch: (input: string | URL, init?: RequestInit) => globalThis.fetch(input, init),
+}));
+
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixtures = join(__dirname, 'fixtures');
 

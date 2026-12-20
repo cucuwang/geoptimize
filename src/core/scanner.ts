@@ -19,7 +19,7 @@ import type {
   ScanOptions,
 } from './types.js';
 import { allRules } from './rules.js';
-import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname, shouldDisableChromeSandbox } from './url-safety.js';
+import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, guardedFetch, isBlockedHostname, shouldDisableChromeSandbox } from './url-safety.js';
 import { extractJsonLd } from './json-ld.js';
 export const SCORING_VERSION = 'readiness-v0.6.1-details-v1';
 
@@ -368,7 +368,7 @@ async function fetchWithSafeRedirects(
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
     await assertPublicUrl(currentUrl);
-    const response = await fetch(currentUrl, { ...init, redirect: 'manual' });
+    const response = await guardedFetch(currentUrl, { ...init, redirect: 'manual' });
     if (response.status < 300 || response.status >= 400) {
       return { response, finalUrl: currentUrl.toString(), redirects };
     }
