@@ -4,7 +4,7 @@ import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { join, extname } from 'node:path';
-import { scan, scanDirectory, parseHtml, parseMarkdown, scanUrl } from '../core/scanner.js';
+import { scan, scanDirectory, parseHtml, parseMarkdown, scanUrl, fetchUrlResource } from '../core/scanner.js';
 import { audit } from '../core/audit.js';
 import { parseSiteReport, summarizeSite } from '../core/site-metrics.js';
 import { parseScanReport, renderVisualReport } from '../core/visual-report.js';
@@ -918,8 +918,9 @@ async function runMultiAiScan(ruleReport: ScanReport, target: string, silent = f
   let html = '';
   if (url) {
     try {
-      const response = await fetch(url);
-      html = await response.text();
+      // Same address policy and per-hop redirect checks as the rule scan.
+      const resource = await fetchUrlResource(url, { render: false });
+      html = resource.html;
     } catch {
       // Fall through with empty html
     }

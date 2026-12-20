@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { auditSite } from '../site-audit.js';
 import { parseSiteReport, summarizeSite } from '../site-metrics.js';
 
+// Keep URL tests offline: every hostname resolves to one fixed public address.
+vi.mock('node:dns/promises', () => ({
+  lookup: async () => [{ address: '93.184.215.14', family: 4 }],
+}));
+
 afterEach(() => vi.restoreAllMocks());
 
 async function crawl(fixed = false, count = 3, maxPages = 200) {
