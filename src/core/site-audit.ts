@@ -202,7 +202,10 @@ function blocksIndexing(document: ParsedDocument, xRobotsTag: string | null): bo
     xRobotsTag,
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(', ')
+    // Same parameter binding as audit's robots check: `max-image-preview: none`
+    // is a parameter value, not the `none` directive.
+    .replace(/\b(max-snippet|max-image-preview|max-video-preview|unavailable_after):\s+/gi, '$1:');
   return /(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(directives);
 }
 
@@ -493,7 +496,7 @@ export async function auditSite(startUrl: string, options: SiteAuditOptions = {}
   const validCanonicalTargets = new Map<CrawledPage, string>();
   for (const page of htmlPages) {
     const canonicals = page.document!.canonicalLinks ?? [];
-    if (canonicals.length !== 1) continue;
+    if (canonicals.length !== 1 || canonicals[0].trim() === '') continue;
     try {
       const resolved = normalizeUrl(canonicals[0], page.output.finalUrl);
       const target = pageLookup.get(resolved);
@@ -516,6 +519,11 @@ export async function auditSite(startUrl: string, options: SiteAuditOptions = {}
     }
     if (canonicals.length > 1) malformedCanonicals.push(page.output.finalUrl);
     for (const value of canonicals) {
+      // An empty href resolves to the page itself; it is not a canonical declaration.
+      if (value.trim() === '') {
+        malformedCanonicals.push(`${page.output.finalUrl} -> (empty href)`);
+        continue;
+      }
       try {
         const resolved = normalizeUrl(value, page.output.finalUrl);
         const owners = canonicalOwners.get(resolved) ?? [];

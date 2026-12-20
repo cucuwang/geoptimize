@@ -59,6 +59,25 @@ describe('SEO experiment ledger', () => {
     expect(observation.segment).toEqual({ country: 'TWN', device: 'DESKTOP', searchType: 'web' });
   });
 
+  it.each([
+    [{ startDate: '2026-02-31' }, 'startDate must use YYYY-MM-DD.'],
+    [{ endDate: '2026-13-01' }, 'endDate must use YYYY-MM-DD.'],
+    [{ observedAt: '2026' }, 'observedAt must be an ISO timestamp.'],
+    [{ observedAt: '2026-02-31T00:00:00Z' }, 'observedAt must be an ISO timestamp.'],
+    [{ observedAt: '2026-08-29 02:00' }, 'observedAt must be an ISO timestamp.'],
+  ])('rejects dates that do not exist or are not ISO: %j', async (override, message) => {
+    const directory = await repository();
+    await addSeoQuery(directory, { keyword: 'energy platform', targetPath: '/platform/', priority: 'high' });
+    await expect(recordSeoObservation(directory, {
+      keyword: 'energy platform', targetPath: '/platform/', source: 'gsc' as const,
+      position: 7.2, clicks: 2, impressions: 41,
+      startDate: '2026-08-01', endDate: '2026-08-28', country: 'TWN', device: 'DESKTOP',
+      observedAt: '2026-08-29T02:00:00+08:00',
+      ...override,
+    })).rejects.toThrow(message);
+    expect((await loadSeoExperiments(directory)).observations.observations).toEqual([]);
+  });
+
   it('maps one exact query to only one target page', async () => {
     const directory = await repository();
     await addSeoQuery(directory, { keyword: 'Energy Management', targetPath: '/one', priority: 'high' });

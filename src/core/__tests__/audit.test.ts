@@ -189,6 +189,17 @@ describe('audit', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it.each(['', '   '])('fails an empty canonical href (%j) instead of resolving it to the final URL', async (href) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      `<html lang="en"><head><title>Guide</title><link rel="canonical" href="${href}"></head><body><h1>Guide</h1></body></html>`,
+      { status: 200, headers: { 'content-type': 'text/html' } },
+    )));
+
+    const report = await audit({ type: 'url', path: 'https://example.com/guide' });
+
+    expect(report.checks.find((check) => check.id === 'canonical-link')?.status).toBe('FAIL');
+  });
+
   it('rejects directory targets until a bounded crawl contract exists', async () => {
     await expect(audit({ type: 'directory', path: './dist' })).rejects.toThrow(
       'currently supports one URL or one HTML/Markdown file',

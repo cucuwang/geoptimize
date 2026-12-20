@@ -19,7 +19,7 @@ import type {
   ScanOptions,
 } from './types.js';
 import { allRules } from './rules.js';
-import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname } from './url-safety.js';
+import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname, shouldDisableChromeSandbox } from './url-safety.js';
 import { extractJsonLd } from './json-ld.js';
 export const SCORING_VERSION = 'readiness-v0.6.1-details-v1';
 
@@ -449,13 +449,6 @@ async function fetchWithPuppeteer(url: string): Promise<{ html: string; rendered
   } catch {
     return { html: '', rendered: false };
   }
-}
-
-export function shouldDisableChromeSandbox(
-  env: NodeJS.ProcessEnv = process.env,
-  uid: number | undefined = process.getuid?.(),
-): boolean {
-  return env.GEO_CHROME_NO_SANDBOX === '1' || uid === 0;
 }
 
 function isSpaLikely(html: string): boolean {

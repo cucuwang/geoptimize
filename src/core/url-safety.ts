@@ -96,3 +96,11 @@ export async function assertPublicUrl(url: URL, resolve: HostResolver = defaultR
     throw new Error(BLOCKED_ADDRESS_MESSAGE);
   }
 }
+
+/** Chrome sandbox opt-out for browser rendering: root (typical containers) or GEO_CHROME_NO_SANDBOX=1. */
+export function shouldDisableChromeSandbox(
+  env: NodeJS.ProcessEnv = process.env,
+  uid: number | undefined = process.getuid?.(),
+): boolean {
+  return env.GEO_CHROME_NO_SANDBOX === '1' || uid === 0;
+}

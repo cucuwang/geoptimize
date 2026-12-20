@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname } from '../url-safety.js';
+import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname, shouldDisableChromeSandbox } from '../url-safety.js';
 
 const hostOf = (raw: string) => new URL(raw).hostname;
 
@@ -66,8 +66,7 @@ describe('assertPublicUrl', () => {
 });
 
 describe('shouldDisableChromeSandbox', () => {
-  it('keeps the Chrome sandbox unless running as root or explicitly opted out', async () => {
-    const { shouldDisableChromeSandbox } = await import('../scanner.js');
+  it('keeps the Chrome sandbox unless running as root or explicitly opted out', () => {
     expect(shouldDisableChromeSandbox({}, 501)).toBe(false);
     expect(shouldDisableChromeSandbox({}, undefined)).toBe(false);
     expect(shouldDisableChromeSandbox({}, 0)).toBe(true);

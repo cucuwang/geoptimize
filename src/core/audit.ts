@@ -270,7 +270,8 @@ function checkCanonical(doc: ParsedDocument, context: AuditContext): AuditCheck 
   }
 
   const declared = canonicals[0];
-  const canonical = resolveCanonical(declared, baseUrl);
+  // new URL('', base) is the base itself, so an empty href must not resolve.
+  const canonical = declared.trim() === '' ? null : resolveCanonical(declared, baseUrl);
   if (!baseUrl && declared.trim() !== '' && canonical === null && !/^[a-z][a-z\d+.-]*:/i.test(declared)) {
     return makeCheck(
       'canonical-link',

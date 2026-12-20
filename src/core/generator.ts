@@ -50,8 +50,27 @@ export function generateLlmsFullTxt(report: ScanReport, pages: ParsedDocument[])
   return lines.join('\n');
 }
 
+// @type may be a string or an array, and nodes may sit inside @graph.
+function existingJsonLdTypes(blocks: ParsedDocument['jsonLd']): Set<string> {
+  const types = new Set<string>();
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (!node || typeof node !== 'object') return;
+    const record = node as Record<string, unknown>;
+    for (const type of Array.isArray(record['@type']) ? record['@type'] : [record['@type']]) {
+      if (typeof type === 'string') types.add(type);
+    }
+    if (record['@graph'] !== undefined) visit(record['@graph']);
+  };
+  visit(blocks);
+  return types;
+}
+
 export function generateJsonLd(doc: ParsedDocument): object[] {
-  const existing = new Set(doc.jsonLd.map((ld) => ld['@type']).filter(Boolean));
+  const existing = existingJsonLdTypes(doc.jsonLd);
   const generated: object[] = [];
 
   // Add an Article candidate only when visible structure and explicit metadata agree.

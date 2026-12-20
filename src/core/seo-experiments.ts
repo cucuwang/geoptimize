@@ -133,15 +133,25 @@ function text(value: string, label: string): string {
   return normalized;
 }
 
+function isCalendarDate(value: string): boolean {
+  // Date.parse rolls 2026-02-31 over to March 3, so require a round trip.
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed) && new Date(parsed).toISOString().slice(0, 10) === value;
+}
+
 function dateOnly(value: string, label: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !isCalendarDate(value)) {
     throw new Error(`${label} must use YYYY-MM-DD.`);
   }
   return value;
 }
 
 function timestamp(value: string, label: string): string {
-  if (Number.isNaN(Date.parse(value))) throw new Error(`${label} must be an ISO timestamp.`);
+  // Date.parse also accepts "2026" or locale strings; require an ISO 8601 date-time with a zone.
+  const iso = /^(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i.exec(value);
+  if (!iso || !isCalendarDate(iso[1]) || Number.isNaN(Date.parse(value))) {
+    throw new Error(`${label} must be an ISO timestamp.`);
+  }
   return new Date(value).toISOString();
 }
 
