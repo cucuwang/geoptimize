@@ -7,12 +7,6 @@ vi.mock('node:dns/promises', () => ({
   lookup: async () => [{ address: '93.184.215.14', family: 4 }],
 }));
 
-// Route the guarded undici fetch through the global fetch these tests stub.
-vi.mock('undici', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('undici')>()),
-  fetch: (input: string | URL, init?: RequestInit) => globalThis.fetch(input, init),
-}));
-
 afterEach(() => {
   vi.restoreAllMocks();
 });

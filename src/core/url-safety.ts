@@ -1,7 +1,7 @@
 import { BlockList, isIP } from 'node:net';
 import { lookup as lookupCallback, type LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import { Agent, fetch as undiciFetch, type RequestInit as UndiciRequestInit } from 'undici';
+import { Agent } from 'undici';
 
 export const BLOCKED_ADDRESS_MESSAGE = 'Scanning private/loopback addresses is not allowed.';
 
@@ -163,14 +163,17 @@ function isBlockedConnection(error: unknown): boolean {
 }
 
 /**
- * fetch over the guarded dispatcher. A connection refused by the address
- * policy surfaces as the same error as the up-front hostname check.
+ * The global fetch with the guarded dispatcher. Node's built-in fetch (Node 22,
+ * 24 and 26) accepts an undici 7 dispatcher. A caller that replaces
+ * globalThis.fetch (tests, demos, request mocking) still receives every call;
+ * a wrapper that forwards `init` keeps the dispatcher and therefore the check.
+ * A connection refused by the address policy surfaces as the same error as the
+ * up-front hostname check.
  */
 export async function guardedFetch(url: URL, init: RequestInit = {}, dispatcher?: Agent): Promise<Response> {
   defaultAgent ??= createGuardedAgent();
   try {
-    const response = await undiciFetch(url, { ...(init as UndiciRequestInit), dispatcher: dispatcher ?? defaultAgent });
-    return response as unknown as Response;
+    return await fetch(url, { ...init, dispatcher: dispatcher ?? defaultAgent } as RequestInit);
   } catch (error) {
     if (isBlockedConnection(error)) throw new Error(BLOCKED_ADDRESS_MESSAGE);
     throw error;
