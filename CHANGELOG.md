@@ -22,6 +22,7 @@ All notable user-visible changes will be documented here. The project follows Se
 - `audit-site` no longer treats `max-image-preview: none` or `max-snippet: none` (with a space after the colon) as `noindex`, matching `audit`. An empty canonical `href` is reported as malformed by `audit-site` and fails `canonical-link` in `audit`, instead of resolving to the page itself.
 - `generate` recognizes existing JSON-LD types declared as an `@type` array or inside `@graph`, so it no longer proposes a second Article or BreadcrumbList.
 - `scan --multi-ai` no longer crashes with an unhandled `EPIPE` when an external AI CLI exits before reading its prompt; that scorer is reported as unavailable.
+- The GitHub Action reports a failed scan as a `::error::` annotation with the scan's first stderr lines (for example a missing `path`) instead of exiting without output.
 - `seo record` rejects dates that do not exist, such as `--start-date 2026-02-31` (previously stored after rolling over to March 3), and requires `--observed-at` to be an ISO 8601 date-time with a time zone.
 
 ### Security
