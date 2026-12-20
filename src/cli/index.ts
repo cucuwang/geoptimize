@@ -3,7 +3,7 @@
 import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import { readFile, writeFile, mkdir, stat } from 'node:fs/promises';
-import { join, extname } from 'node:path';
+import { dirname, join, extname } from 'node:path';
 import { scan, scanDirectory, parseHtml, parseMarkdown, scanUrl, fetchUrlResource } from '../core/scanner.js';
 import { audit } from '../core/audit.js';
 import { parseSiteReport, summarizeSite } from '../core/site-metrics.js';
@@ -14,6 +14,7 @@ import { detectAvailableCLIs, scoreWithAllAvailable } from '../core/external-sco
 import { mergeScores } from '../core/merger.js';
 import { auditPath } from '../core/static-audit.js';
 import { resolveTarget, runInteractive, shouldLaunchInteractive } from './interactive.js';
+import { findPreCommitHookPath, parseMinScore } from './hook-path.js';
 import {
   addSeoQuery,
   initializeSeoExperiments,
@@ -538,9 +539,9 @@ hookCmd
   .description('Install pre-commit hook that checks the readiness score')
   .option('--min-score <score>', 'Minimum project readiness score (default: 60)', '60')
   .action(async (options: { minScore: string }) => {
-    const minScore = parseInt(options.minScore, 10);
-    if (isNaN(minScore) || minScore < 0 || minScore > 100) {
-      console.error(chalk.red('Error: --min-score must be 0-100'));
+    const minScore = parseMinScore(options.minScore);
+    if (minScore === null) {
+      console.error(chalk.red('Error: --min-score must be an integer from 0 to 100'));
       process.exit(1);
     }
 
@@ -549,7 +550,7 @@ hookCmd
 MIN_SCORE=${minScore}
 
 # Find staged HTML and MD files
-FILES=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACM -- '*.html' '*.htm' '*.md' '*.mdx')
+FILES=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- '*.html' '*.htm' '*.md' '*.mdx')
 if [ -z "$FILES" ]; then
   exit 0
 fi
@@ -610,15 +611,13 @@ fi
 ${HOOK_END_MARKER}
 `;
 
-    const gitDir = await findGitDir();
-    if (!gitDir) {
+    const hookPath = findPreCommitHookPath();
+    if (!hookPath) {
       console.error(chalk.red('Error: Not a git repository. Run this from a project with .git/'));
       process.exit(1);
     }
 
-    const hookPath = join(gitDir, 'hooks', 'pre-commit');
-
-    await mkdir(join(gitDir, 'hooks'), { recursive: true });
+    await mkdir(dirname(hookPath), { recursive: true });
 
     let existing = '';
     try {
@@ -641,13 +640,11 @@ hookCmd
   .command('uninstall')
   .description('Remove geoptimize pre-commit hook')
   .action(async () => {
-    const gitDir = await findGitDir();
-    if (!gitDir) {
+    const hookPath = findPreCommitHookPath();
+    if (!hookPath) {
       console.error(chalk.red('Error: Not a git repository.'));
       process.exit(1);
     }
-
-    const hookPath = join(gitDir, 'hooks', 'pre-commit');
     try {
       const existing = await readFile(hookPath, 'utf-8');
       if (!existing.includes(HOOK_BEGIN_MARKER)) {
@@ -679,15 +676,6 @@ if (shouldLaunchInteractive(process.argv.slice(2), Boolean(process.stdin.isTTY),
 }
 
 // ── Helpers ────────────────────────────────────────────────────────
-
-async function findGitDir(): Promise<string | null> {
-  const { execSync } = await import('node:child_process');
-  try {
-    return execSync('git rev-parse --git-dir', { encoding: 'utf-8' }).trim();
-  } catch {
-    return null;
-  }
-}
 
 function removeHookBlock(content: string): string {
   const blockPattern = new RegExp(`\\n?${escapeRegExp(HOOK_BEGIN_MARKER)}[\\s\\S]*?${escapeRegExp(HOOK_END_MARKER)}\\n?`, 'g');
