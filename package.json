@@ -1,6 +1,6 @@
 {
   "name": "geoptimize",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Deterministic content quality lint for CI and pre-commit in documentation and static sites",
   "type": "module",
   "main": "./dist/core/index.js",
@@ -50,7 +50,9 @@
     "docs/release-v0.11.md",
     "docs/release-notes-v0.11.md",
     "docs/release-v0.12.md",
-    "docs/release-notes-v0.12.md"
+    "docs/release-notes-v0.12.md",
+    "docs/release-v0.13.md",
+    "docs/release-notes-v0.13.md"
   ],
   "scripts": {
     "build": "tsc",

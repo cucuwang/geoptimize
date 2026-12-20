@@ -1,12 +1,12 @@
 # Add content quality lint to a static site's CI
 
-A documentation build can succeed while publishing an unintended `noindex` directive or malformed JSON-LD. This tutorial uses geoptimize 0.12.0 to inspect two local HTML pages, read a JSON report, and choose which checks should block CI.
+A documentation build can succeed while publishing an unintended `noindex` directive or malformed JSON-LD. This tutorial uses geoptimize 0.13.0 to inspect two local HTML pages, read a JSON report, and choose which checks should block CI.
 
 The example is for documentation teams and frontend engineers maintaining static or documentation sites. The HTML files stand in for the output of a site generator. No server or browser is required.
 
 ## 1. Prepare the example
 
-Use a checkout containing this tutorial and geoptimize 0.12.0, with the repository dependencies already installed. Node.js 22.12 or newer is required. Run every command below from the repository root. The walkthrough was tested with Node.js 24.21.0 and the repository's TypeScript build.
+Use a checkout containing this tutorial and geoptimize 0.13.0, with the repository dependencies already installed. Node.js 22.12 or newer is required. Run every command below from the repository root. The walkthrough was tested with Node.js 24.21.0 and the repository's TypeScript build.
 
 Build the CLI with the existing script.
 
@@ -17,7 +17,7 @@ npm run build
 The build completed with exit code `0`. Actual script output follows.
 
 ```text
-npm notice run geoptimize@0.12.0 build
+npm notice run geoptimize@0.13.0 build
 npm notice run tsc
 ```
 
@@ -153,12 +153,12 @@ In a workflow that already checks out the repository and builds the site, add th
 
 ```yaml
 - name: Review content quality
-  uses: cucuwang/geoptimize@v0.12.0
+  uses: cucuwang/geoptimize@v0.13.0
   with:
     path: examples/tutorial-static-site
 ```
 
-For your own site, replace `examples/tutorial-static-site` with its output directory, such as `dist` or `docs/.vitepress/dist`. The Action installs geoptimize 0.12.0 by default and exposes `score` and `report` outputs. The tag pins this example to the v0.12.0 release; see [Action reproducibility](../action-reproducibility.md) for dependency and pinning details.
+For your own site, replace `examples/tutorial-static-site` with its output directory, such as `dist` or `docs/.vitepress/dist`. The Action installs geoptimize 0.13.0 by default and exposes `score` and `report` outputs. The tag pins this example to the v0.13.0 release; see [Action reproducibility](../action-reproducibility.md) for dependency and pinning details.
 
 The Action is advisory by default. It does not enable the strict `audit-build` command demonstrated above. Installation and scan execution errors can still fail the job.
 
@@ -166,7 +166,7 @@ After reviewing a baseline, optionally enable a score threshold.
 
 ```yaml
 - name: Enforce a reviewed content baseline
-  uses: cucuwang/geoptimize@v0.12.0
+  uses: cucuwang/geoptimize@v0.13.0
   with:
     path: examples/tutorial-static-site
     fail-on-low-score: 'true'
@@ -183,4 +183,4 @@ geoptimize scores are versioned heuristics for reviewing content regressions wit
 
 The build audit inspects local HTML. It does not render JavaScript or inspect deployed HTTP headers, robots.txt, or actual search indexing. JSON-LD checks cover parsing, root shape and structural diagnostics; schema vocabulary and agreement with visible content require separate review. A passing audit establishes the named checks within this scope.
 
-Read the [methodology and limitations](../methodology.md) and the [v0.12.0 release notes](../release-notes-v0.12.md) before adopting a blocking policy.
+Read the [methodology and limitations](../methodology.md) and the [v0.13.0 release notes](../release-notes-v0.13.md) before adopting a blocking policy.

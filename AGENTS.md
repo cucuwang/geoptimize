@@ -31,9 +31,9 @@
 - `npm run dev`（`tsc --watch`）：已實跑失敗——`error starting FSEvents stream`，沙箱擋 macOS FSEvents；沙箱外應可用。
 - `npm run release:check`（`scripts/verify-release-candidate.sh`）：已實跑失敗——第一步就是 `npm run check`，因上述測試而中止；腳本另要求乾淨 worktree（可用 `ALLOW_DIRTY_RELEASE_CHECK=1` 略過）、`jq`，以及可寫入的暫存目錄（腳本會在 `npm run check` 前先建立暫存目錄）。
 - `bash action/test-contract.sh`：Action 合約測試，需先 `npm run build`；已實跑通過。
-- `npm pack --dry-run`：已實跑通過（118 files，`geoptimize-0.12.0.tgz`）。
+- `npm pack --dry-run`：已實跑通過（132 files，`geoptimize-0.13.0.tgz`）。
 - `npm audit --audit-level=high`：已實跑通過（0 vulnerabilities）。
-- `node dist/cli/index.js --version`：已實跑通過（輸出 `0.12.0`）。
+- `node dist/cli/index.js --version`：已實跑通過（輸出 `0.13.0`）。
 - `node scripts/prepare-metrics-demo.mjs <空目錄>`：需先 `npm run build`（依賴 `dist/`），產生範例 JSON 與 HTML report；已實跑通過。
 - `node scripts/verify-visual-report.mjs <目錄>`：目錄指向上一步產生 report 的目錄；沙箱無法驗證——透過 puppeteer-core 啟動 Chrome（可用 `GEO_CHROME` 指定路徑），本環境禁止啟動瀏覽器。
 - `npm run test:watch`：watch 模式，未實跑（同受 FSEvents 限制）。
