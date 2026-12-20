@@ -18,6 +18,7 @@ All notable user-visible changes will be documented here. The project follows Se
 - Report JSON-LD parse errors as `scan` warnings instead of the misleading "No JSON-LD structured data found" note, and point to `audit-build` for the syntax check. Readiness scores remain unchanged.
 - Fixed pre-commit scoring of staged HTML and Markdown by preserving temporary file names and extensions; failed scans now emit a warning with the first stderr line instead of silently skipping the file. Staged names with brackets or non-ASCII characters are no longer globbed or quoted away.
 - The pre-commit hook now also scores staged files that were renamed (`git mv`) and then edited. `hook install` and `hook uninstall` write to the hooks directory Git actually runs (`git rev-parse --git-path hooks/pre-commit`), so they work from linked worktrees and honour `core.hooksPath`. `--min-score` accepts only whole numbers from 0 to 100 and rejects values such as `1e2` or `60abc` that were previously truncated. Run `hook install` again to pick up the rename fix.
+- `audit` on a Markdown file no longer passes `document-title` by using the file name as the title: it reads the frontmatter `title`, then the first H1, and fails when neither exists.
 
 ### Security
 

@@ -98,7 +98,11 @@ function checkHttp(context: AuditContext): AuditCheck {
 }
 
 function checkTitle(doc: ParsedDocument, context: AuditContext): AuditCheck {
-  const observedTitle = context.rendering === 'markdown' ? doc.title : (doc.documentTitle ?? '');
+  // Markdown's doc.title falls back to the file URL, so read the real sources:
+  // a frontmatter title, then the first H1.
+  const observedTitle = context.rendering === 'markdown'
+    ? (doc.documentTitle?.trim() || doc.headings.find((heading) => heading.level === 1)?.text || '')
+    : (doc.documentTitle ?? '');
   const status: AuditStatus = observedTitle.trim() ? 'PASS' : 'FAIL';
 
   return makeCheck(

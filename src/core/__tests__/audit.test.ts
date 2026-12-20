@@ -142,6 +142,22 @@ describe('auditDocument', () => {
     expect(report.checks.find((check) => check.id === 'canonical-link')?.status).toBe('N/A');
     expect(report.checks.find((check) => check.id === 'link-discovery')?.status).toBe('PASS');
   });
+
+  it.each([
+    ['frontmatter title', '---\ntitle: From Frontmatter\n---\n\nBody text.', 'PASS', 'From Frontmatter'],
+    ['first H1', '## Intro\n\n# From Heading\n\nBody text.', 'PASS', 'From Heading'],
+    ['no title or H1', '## Only a subheading\n\nBody text.', 'FAIL', null],
+    ['blank frontmatter title and no H1', '---\ntitle: "  "\n---\n\nBody text.', 'FAIL', null],
+  ])('reads the Markdown document title from the %s', (_label, markdown, status, title) => {
+    const report = auditDocument(parseMarkdown(markdown, 'plain.md'), {
+      target: { type: 'file', input: 'plain.md' },
+      rendering: 'markdown',
+    });
+    const check = report.checks.find((entry) => entry.id === 'document-title');
+
+    expect(check?.status).toBe(status);
+    expect(check?.evidence[0]?.observed).toMatchObject({ title });
+  });
 });
 
 describe('audit', () => {
