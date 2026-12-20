@@ -57,3 +57,12 @@ and reciprocal hreflang pages more accurately. Scoring advances to
 reports remain readable; previous scoring baselines are non-comparable, and
 cross-version metric evidence produces no deltas. See the
 [v0.12 release runbook](docs/release-v0.12.md).
+
+## v0.13 URL safety and readiness corrections
+
+Version 0.13.0 rejects non-public addresses in URL scans, checks every redirect hop,
+and pins the checked address at connection time to block DNS rebinding. Four readiness
+rules read meta names, Markdown frontmatter, lists and repeated words more accurately.
+Scoring advances to `readiness-v0.6.2-details-v1`; older detailed reports remain
+readable, and comparisons across scoring versions report no deltas. See the
+[v0.13 release runbook](docs/release-v0.13.md).

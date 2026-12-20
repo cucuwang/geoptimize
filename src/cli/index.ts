@@ -38,7 +38,7 @@ const program = new Command();
 program
   .name('geoptimize')
   .description('Deterministic content-readiness lint for websites and documentation')
-  .version('0.12.0');
+  .version('0.13.0');
 
 // ── scan command ───────────────────────────────────────────────────
 
