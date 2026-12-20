@@ -26,12 +26,12 @@ The total remains 0–100 for backward-compatible CI output. Compare scores only
 | `self-contained-statements` | 8 | C | Paragraphs beginning with selected pronouns or transition words. Context can make these starts correct. |
 | `data-stats-presence` | 7 | B/C | Quantitative claims are not rewarded for existing. Claims without a detectable source signal are flagged. |
 | `clear-definitions` | 5 | C | Simple definition-language patterns. This cannot judge factual accuracy. |
-| `attribution` | 5 | C | Author, date, and source signals. These fields are not applicable to every page type. |
+| `attribution` | 5 | C | Author, date, and source signals from HTML meta, JSON-LD, or Markdown frontmatter. These fields are not applicable to every page type. |
 | `json-ld-presence` | 8 | B | Presence of JSON-LD. Absence is informational and receives no penalty because structured data is optional. |
 | `json-ld-completeness` | 12 | B | Universal `@context` and `@type` structure plus article-specific review hints. Feature-specific validation remains manual. |
 | `ai-relevant-schema-types` | 0 | D | Schema type count has no score impact. More types are not inherently better. |
 | `llms-txt-presence` | 0 | D | Presence of the llms.txt proposal; no score impact. |
-| `robots-txt-ai-config` | 8 | A/B | Page-level `noindex`. Site robots rules, CDN controls, and crawler identities require separate verification. |
+| `robots-txt-ai-config` | 8 | A/B | Page-level `noindex` or `none` in any `robots` or `googlebot` meta element. Site robots rules, CDN controls, and crawler identities require separate verification. |
 | `meta-description-quality` | 7 | B/C | Missing, generic, or keyword-list descriptions. There is no fixed 50–160 character rule. |
 | `content-boilerplate-ratio` | 5 | C | Ratio of extracted paragraph text to total text. Templates and non-article pages can be false positives. |
 | `keyword-stuffing-detection` | 5 | C | Vocabulary diversity plus repeated terms across adjacent sentences. Language and domain terminology affect results. |
@@ -56,9 +56,31 @@ and no schema vocabulary or feature-specific property rules are inferred.
 Diagnostics identify the source page and one-based script start line. Audit
 evidence also identifies the block number and object/graph path. Missing JSON-LD
 remains optional. These are Class B implementation checks. The existing
-`json-ld-completeness` field-presence points and `readiness-v0.6.1-details-v1`
-scoring version remain unchanged; new syntax and field-type diagnostics add
+`json-ld-completeness` field-presence points are unchanged and these diagnostics
+did not change the scoring version; new syntax and field-type diagnostics add
 findings without additional point deductions.
+
+### Scoring version `readiness-v0.6.2-details-v1`
+
+Rule weights and classes are unchanged. Version 0.6.2 corrects how four rules
+read the page, so scores can change for the same content:
+
+- Meta element names are matched case-insensitively, and the first non-empty
+  value of a repeated name is used. `<meta name="Description">` now counts as a
+  description. `robots-txt-ai-config` reads every `robots` and `googlebot`
+  value, so `<meta name="ROBOTS" content="noindex">`, a later duplicate, or a
+  googlebot-only `noindex` or `none` is no longer missed. Parameter values such as
+  `max-image-preview: none` are not read as `none`.
+- `keyword-stuffing-detection` compares whole words: punctuation is stripped and
+  common function words (`to`, `in`, `is`, `of` and others) are ignored, so `in`
+  no longer matches "into" or "index" in adjacent sentences.
+- `attribution` accepts Markdown frontmatter `author`/`authors` and
+  `date`/`published`/`publishDate`/`datePublished`/`pubDate`.
+- `list-usage` recognizes `<ul>` and `<ol>` with attributes or in upper case,
+  and for Markdown ignores list markers in frontmatter and fenced code.
+
+Reports from `readiness-v0.6.1-details-v1` remain readable but are not
+comparable with this version.
 
 `scan --fail-under <score>` gates the deterministic overall score (the directory
 average), with exit 1 strictly below the threshold and exit 0 at or above it.

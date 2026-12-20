@@ -1,4 +1,5 @@
 import type { ScoringRule, ParsedDocument, RuleResult, Issue, Suggestion } from './types.js';
+import { markdownProse } from './markdown-text.js';
 
 // ── Structure Rules (25 pts) ───────────────────────────────────────
 
@@ -129,8 +130,11 @@ const listUsage: ScoringRule = {
   evaluate(doc: ParsedDocument): RuleResult {
     const suggestions: Suggestion[] = [];
 
-    // Check for list-like patterns in raw text
-    const hasLists = /(?:<[ou]l>|^[-*]\s|^\d+\.\s)/m.test(doc.html || doc.markdown || '');
+    // HTML: any <ul>/<ol>, including attributes and upper case. Markdown: list
+    // markers outside frontmatter and fenced code.
+    const hasLists = doc.html !== undefined
+      ? /<(?:ul|ol)\b/i.test(doc.html)
+      : /^[ \t]*(?:[-*+]|\d+[.)])[ \t]+\S/m.test(markdownProse(doc.markdown ?? ''));
     const wordCount = doc.rawText.split(/\s+/).length;
 
     let score = 7;
@@ -294,12 +298,15 @@ const attribution: ScoringRule = {
 
     let score = 0;
 
-    // Check for author metadata
-    const hasAuthor = doc.metaTags['author'] || doc.metaTags['article:author'] || doc.jsonLd.some((ld) => ld.author);
+    // Check for author metadata (HTML meta, JSON-LD, or Markdown frontmatter)
+    const frontmatter = doc.frontmatter ?? {};
+    const hasAuthor = doc.metaTags['author'] || doc.metaTags['article:author'] || doc.jsonLd.some((ld) => ld.author)
+      || ['author', 'authors'].some((key) => hasFrontmatterValue(frontmatter[key]));
     if (hasAuthor) score += 2;
 
     // Check for date
-    const hasDate = doc.metaTags['article:published_time'] || doc.metaTags['date'] || doc.jsonLd.some((ld) => ld.datePublished);
+    const hasDate = doc.metaTags['article:published_time'] || doc.metaTags['date'] || doc.jsonLd.some((ld) => ld.datePublished)
+      || ['date', 'published', 'publishDate', 'datePublished', 'pubDate'].some((key) => hasFrontmatterValue(frontmatter[key]));
     if (hasDate) score += 2;
 
     // Check for source citations in content
@@ -458,8 +465,14 @@ const robotsTxtAiConfig: ScoringRule = {
     const suggestions: Suggestion[] = [];
 
     // This rule checks meta robots and hints; actual robots.txt checking is done at directory/URL level
-    const robotsMeta = doc.metaTags['robots'] || '';
-    const hasNoindex = /noindex/i.test(robotsMeta);
+    // Every robots and googlebot meta value counts, in any case. Parameter values
+    // such as `max-image-preview: none` are bound first so only a standalone
+    // `noindex` or `none` directive matches, as in audit.
+    const robotsValues = ['robots', 'googlebot'].flatMap((name) => doc.metaTagValues?.[name]
+      ?? (doc.metaTags[name] ? [doc.metaTags[name]] : []));
+    const robotsMeta = robotsValues.join(', ')
+      .replace(/\b(max-snippet|max-image-preview|max-video-preview|unavailable_after):\s+/gi, '$1:');
+    const hasNoindex = /(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(robotsMeta);
 
     if (hasNoindex) {
       return {
@@ -574,6 +587,22 @@ const contentBoilerplateRatio: ScoringRule = {
   },
 };
 
+// Lower-cased whitespace-separated words with surrounding punctuation removed,
+// so "widgets." and "widgets" count as one word.
+function tokenizeWords(text: string): string[] {
+  return text.toLowerCase().split(/\s+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ''))
+    .filter(Boolean);
+}
+
+function hasFrontmatterValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === 'string') return value.trim() !== '';
+  if (Array.isArray(value)) return value.some(hasFrontmatterValue);
+  if (value instanceof Date) return !Number.isNaN(value.getTime());
+  return typeof value === 'object' ? Object.keys(value).length > 0 : true;
+}
+
 const keywordStuffingDetection: ScoringRule = {
   id: 'keyword-stuffing-detection',
   dimension: 'contentDensity',
@@ -582,12 +611,16 @@ const keywordStuffingDetection: ScoringRule = {
     const issues: Issue[] = [];
     const suggestions: Suggestion[] = [];
 
-    const words = doc.rawText.toLowerCase().split(/\s+/).filter((w) => w.length > 1);
+    const words = tokenizeWords(doc.rawText).filter((w) => w.length > 1);
     if (words.length < 50) {
       return { score: 5, maxScore: 5, issues, suggestions };
     }
 
-    const stopWords = new Set(['the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her', 'was', 'one', 'our', 'out', 'has', 'his', 'how', 'its', 'may', 'new', 'now', 'old', 'see', 'way', 'who', 'did', 'get', 'let', 'say', 'she', 'too', 'use', 'that', 'this', 'with', 'from', 'have', 'been', 'they', 'their', 'will', 'would', 'could', 'should', 'about', 'which', 'when', 'what', 'there', 'where', 'your', 'more', 'some', 'than', 'them', 'into', 'other', 'also', 'just', 'only', 'very', 'does', 'each']);
+    const stopWords = new Set([
+      'to', 'in', 'is', 'of', 'on', 'at', 'by', 'an', 'as', 'be', 'or', 'it', 'if', 'we', 'do', 'no', 'so', 'up', 'us', 'my', 'me', 'he',
+      'were', 'being', 'these', 'those', 'then', 'such', 'here', 'because', 'while', 'after', 'before', 'over', 'under', 'between',
+      'through', 'both', 'any', 'most', 'many', 'much', 'own', 'same', 'him', 'off', 'per', 'via',
+      'the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'can', 'had', 'her', 'was', 'one', 'our', 'out', 'has', 'his', 'how', 'its', 'may', 'new', 'now', 'old', 'see', 'way', 'who', 'did', 'get', 'let', 'say', 'she', 'too', 'use', 'that', 'this', 'with', 'from', 'have', 'been', 'they', 'their', 'will', 'would', 'could', 'should', 'about', 'which', 'when', 'what', 'there', 'where', 'your', 'more', 'some', 'than', 'them', 'into', 'other', 'also', 'just', 'only', 'very', 'does', 'each']);
     const contentWords = words.filter((w) => !stopWords.has(w));
     if (contentWords.length < 20) {
       return { score: 5, maxScore: 5, issues, suggestions };
@@ -605,12 +638,14 @@ const keywordStuffingDetection: ScoringRule = {
       for (const word of contentWords) freq.set(word, (freq.get(word) || 0) + 1);
       // Find top 3 most frequent content words
       const topWords = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([w]) => w);
+      const sentenceWords = sentences.map((sentence) => new Set(tokenizeWords(sentence)));
 
       for (const word of topWords) {
         let streak = 0;
         for (let i = 1; i < sentences.length; i++) {
-          const prevHas = sentences[i - 1].toLowerCase().includes(word);
-          const currHas = sentences[i].toLowerCase().includes(word);
+          // Whole-word match: `in` must not match "into" or "index".
+          const prevHas = sentenceWords[i - 1].has(word);
+          const currHas = sentenceWords[i].has(word);
           if (prevHas && currHas) streak++;
         }
         // If word appears in >60% of consecutive sentence pairs, it's stuffed

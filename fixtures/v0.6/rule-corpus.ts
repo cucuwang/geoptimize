@@ -97,6 +97,22 @@ export const ruleFixtureCorpus: Record<string, RuleFixtureSet> = {
     },
   },
   'list-usage': {
+    additional: [
+      {
+        kind: 'positive',
+        purpose: 'A list element with attributes counts as list markup on long content (scoring v0.6.2).',
+        sourceHtml: `<ul class="steps"><li>First</li><li>Second</li></ul><p>${words(301)}</p>`,
+        document: {},
+        expected: { score: 7, issues: 0, suggestions: 0 },
+      },
+      {
+        kind: 'boundary',
+        purpose: 'Upper-case ordered list markup with a start attribute is still recognized as a list (scoring v0.6.2).',
+        sourceHtml: `<OL start="2"><LI>Second</LI><LI>Third</LI></OL><p>${words(301)}</p>`,
+        document: {},
+        expected: { score: 7, issues: 0, suggestions: 0 },
+      },
+    ],
     positive: {
       purpose: 'Long content containing a genuine list receives the full scannability score.',
       document: { html: `<ul><li>First</li><li>Second</li></ul>${words(301)}`, rawText: words(301) },
@@ -313,6 +329,36 @@ export const ruleFixtureCorpus: Record<string, RuleFixtureSet> = {
     },
   },
   'robots-txt-ai-config': {
+    additional: [
+      {
+        kind: 'negative',
+        purpose: 'An upper-case robots meta name still carries a noindex directive (scoring v0.6.2).',
+        sourceHtml: '<meta name="ROBOTS" content="NOINDEX">',
+        document: {},
+        expected: { score: 0, issues: 1, suggestions: 0 },
+      },
+      {
+        kind: 'negative',
+        purpose: 'A noindex robots element is not hidden by a later duplicate robots element (scoring v0.6.2).',
+        sourceHtml: '<meta name="robots" content="noindex"><meta name="robots" content="index, follow">',
+        document: {},
+        expected: { score: 0, issues: 1, suggestions: 0 },
+      },
+      {
+        kind: 'negative',
+        purpose: 'A googlebot-only none directive excludes the page from Google and is reported (scoring v0.6.2).',
+        sourceHtml: '<meta name="googlebot" content="none">',
+        document: {},
+        expected: { score: 0, issues: 1, suggestions: 0 },
+      },
+      {
+        kind: 'boundary',
+        purpose: 'A max-image-preview parameter value of none is not mistaken for the none directive (scoring v0.6.2).',
+        sourceHtml: '<meta name="robots" content="index, follow, max-image-preview: none">',
+        document: {},
+        expected: { score: 8, issues: 0, suggestions: 1 },
+      },
+    ],
     positive: {
       purpose: 'An indexable page receives the full page-level crawler score.',
       document: { metaTags: { robots: 'index,follow' } },
@@ -331,6 +377,13 @@ export const ruleFixtureCorpus: Record<string, RuleFixtureSet> = {
   },
   'meta-description-quality': {
     additional: [
+      {
+        kind: 'positive',
+        purpose: 'A capitalized Description meta name is matched case-insensitively (scoring v0.6.2).',
+        sourceHtml: '<meta name="Description" content="A deterministic release guide covering package, Action, and rollback verification.">',
+        document: {},
+        expected: { score: 7, issues: 0, suggestions: 0 },
+      },
       {
         kind: 'positive',
         purpose: 'A complete Chinese summary without spaces is descriptive content rather than a one-word label.',
@@ -391,6 +444,12 @@ export const ruleFixtureCorpus: Record<string, RuleFixtureSet> = {
   },
   'keyword-stuffing-detection': {
     additional: [
+      {
+        kind: 'positive',
+        purpose: 'Natural English prose that repeats only function words such as to and in is not flagged (scoring v0.6.2).',
+        document: { rawText: 'The release checklist explains how to verify the package in a clean directory. Maintainers run the tests in continuous integration to confirm the build still works. Each report is written to a temporary folder in the runner workspace. Reviewers compare the score in the summary to the previous baseline. A failing threshold is meant to stop regressions in documentation pages. Teams can add the hook to their repository in a single command. The scanner reads headings in order to describe the outline. Canonical links are resolved in context to the final address. Structured data is checked in each script block to catch syntax errors. Results are stored in JSON so other tools can read them later.' },
+        expected: { score: 5, issues: 0, suggestions: 0 },
+      },
       {
         kind: 'positive',
         purpose: 'CJK sentence terminators separate natural technical prose and preserve decimal versions.',

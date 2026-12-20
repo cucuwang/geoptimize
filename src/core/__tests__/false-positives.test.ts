@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allRules } from '../rules.js';
-import { parseHtml, scanDocument, SCORING_VERSION } from '../scanner.js';
+import { parseHtml, parseMarkdown, scanDocument, SCORING_VERSION } from '../scanner.js';
 import { generateJsonLd } from '../generator.js';
 import { auditDocument } from '../audit.js';
 import { auditHtml } from '../static-audit.js';
@@ -158,12 +158,51 @@ describe('CJK sentence boundaries and numeric versions', () => {
   });
 });
 
+describe('scoring v0.6.2 parsing corrections', () => {
+  const longProse = Array.from({ length: 320 }, (_, i) => `word${i}`).join(' ');
+
+  it('normalizes meta names to lower case and keeps the first non-empty value', () => {
+    const doc = parseHtml(
+      '<meta name="Description" content=""><meta name="DESCRIPTION" content="First summary."><meta name="description" content="Second summary.">',
+      'fixture.html',
+    );
+    expect(doc.metaTags.description).toBe('First summary.');
+    expect(doc.metaTags.Description).toBeUndefined();
+  });
+
+  it.each([
+    ['author and date', '---\nauthor: Fixture Author\ndate: 2026-08-15\n---\n\nBody text.', 4],
+    ['authors list and publishDate', '---\nauthors: [Ada, Grace]\npublishDate: "2026-08-15"\n---\n\nBody text.', 4],
+    ['empty author only', '---\nauthor: ""\n---\n\nBody text.', 0],
+  ])('reads Markdown frontmatter attribution: %s', (_label, markdown, score) => {
+    expect(evaluate('attribution', parseMarkdown(markdown, 'page.md')).score).toBe(score);
+  });
+
+  it('gives the bundled good-page.md fixture credit for its frontmatter author and date', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const markdown = await readFile(new URL('./fixtures/good-page.md', import.meta.url), 'utf8');
+    const result = evaluate('attribution', parseMarkdown(markdown, 'good-page.md'));
+    expect(result.score).toBeGreaterThanOrEqual(4);
+    expect(result.suggestions).toEqual([]);
+  });
+
+  it.each([
+    ['a dash list', `${longProse}\n\n- first\n- second\n`, 7],
+    ['a plus list', `${longProse}\n\n+ first\n+ second\n`, 7],
+    ['a numbered list with parentheses', `${longProse}\n\n1) first\n2) second\n`, 7],
+    ['list markers only inside fenced code', `${longProse}\n\n\`\`\`yaml\n- not a list\n- still code\n\`\`\`\n`, 4],
+    ['list markers only in frontmatter', `---\ntags:\n  - one\n  - two\n---\n\n${longProse}\n`, 4],
+  ])('detects Markdown lists outside code and frontmatter: %s', (_label, markdown, score) => {
+    expect(evaluate('list-usage', parseMarkdown(markdown, 'page.md')).score).toBe(score);
+  });
+});
+
 describe('readiness scoring version compatibility', () => {
   it('keeps old baselines readable but withholds scores and page pairings across versions', () => {
     const page = scanDocument(parseHtml('<p>Test content</p>', 'fixture.html'), { details: true });
     const current: ScanReport = { pages: [page], overall: page.scores, summary: 'Test', timestamp: '2026-10-18T00:00:00Z', scoringVersion: SCORING_VERSION };
-    const baseline = { ...current, scoringVersion: 'readiness-v0.6.0-details-v1' };
-    expect(SCORING_VERSION).toBe('readiness-v0.6.1-details-v1');
+    const baseline = { ...current, scoringVersion: 'readiness-v0.6.1-details-v1' };
+    expect(SCORING_VERSION).toBe('readiness-v0.6.2-details-v1');
     expect(() => parseScanReport(baseline)).not.toThrow();
     const comparison = compareReadiness(current, baseline);
     expect(comparison.comparable).toBe(false);
@@ -172,6 +211,10 @@ describe('readiness scoring version compatibility', () => {
     expect(comparison.pages).toEqual([]);
     expect(() => renderVisualReport(current, { baseline })).not.toThrow();
     expect(compareReadiness(current, current).comparable).toBe(true);
+    const older = { ...current, scoringVersion: 'readiness-v0.6.0-details-v1' };
+    expect(() => parseScanReport(older)).not.toThrow();
+    expect(compareReadiness(current, older).comparable).toBe(false);
+    expect(() => parseScanReport({ ...current, scoringVersion: 'readiness-v0.5.0-details-v1' })).toThrow('Unsupported readiness scoring version.');
   });
 });
 

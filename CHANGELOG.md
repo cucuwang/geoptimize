@@ -4,6 +4,14 @@ All notable user-visible changes will be documented here. The project follows Se
 
 ## Unreleased
 
+### Changed
+
+- Readiness scoring advances to `readiness-v0.6.2-details-v1`. Rule weights are unchanged, but four rules now read pages more accurately, so scores can change for the same content. Detailed reports from `readiness-v0.6.0-details-v1` and `readiness-v0.6.1-details-v1` remain readable; comparisons across versions report no deltas.
+  - Meta names are matched case-insensitively, and the first non-empty value of a repeated name is kept (`ParsedDocument.metaTags` keys are now lower case). `<meta name="Description">` counts as a description, and `robots-txt-ai-config` reads every `robots` and `googlebot` value, including `none`, so an upper-case, duplicated or googlebot-only `noindex` is no longer missed. Parameter values such as `max-image-preview: none` are not read as `none`.
+  - `keyword-stuffing-detection` compares whole words and ignores common function words, so natural prose that repeats `to` or `in` is no longer flagged.
+  - `attribution` reads Markdown frontmatter `author`/`authors` and `date`/`published`/`publishDate`/`datePublished`/`pubDate`.
+  - `list-usage` recognizes `<ul>`/`<ol>` with attributes or in upper case, and ignores Markdown list markers in frontmatter and fenced code.
+
 ### Added
 
 - Added `scan --fail-under <score>` to gate the deterministic overall score. Complete reports remain on stdout and threshold explanations on stderr.
