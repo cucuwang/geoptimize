@@ -17,9 +17,18 @@ All notable user-visible changes will be documented here. The project follows Se
 
 - Report JSON-LD parse errors as `scan` warnings instead of the misleading "No JSON-LD structured data found" note, and point to `audit-build` for the syntax check. Readiness scores remain unchanged.
 - Fixed pre-commit scoring of staged HTML and Markdown by preserving temporary file names and extensions; failed scans now emit a warning with the first stderr line instead of silently skipping the file. Staged names with brackets or non-ASCII characters are no longer globbed or quoted away.
+- The pre-commit hook now also scores staged files that were renamed (`git mv`) and then edited. `hook install` and `hook uninstall` write to the hooks directory Git actually runs (`git rev-parse --git-path hooks/pre-commit`), so they work from linked worktrees and honour `core.hooksPath`. `--min-score` accepts only whole numbers from 0 to 100 and rejects values such as `1e2` or `60abc` that were previously truncated. Run `hook install` again to pick up the rename fix.
+- `audit` on a Markdown file no longer passes `document-title` by using the file name as the title: it reads the frontmatter `title`, then the first H1, and fails when neither exists.
+- `audit-site` no longer treats `max-image-preview: none` or `max-snippet: none` (with a space after the colon) as `noindex`, matching `audit`. An empty canonical `href` is reported as malformed by `audit-site` and fails `canonical-link` in `audit`, instead of resolving to the page itself.
+- `generate` recognizes existing JSON-LD types declared as an `@type` array or inside `@graph`, so it no longer proposes a second Article or BreadcrumbList.
+- `scan --multi-ai` no longer crashes with an unhandled `EPIPE` when an external AI CLI exits before reading its prompt; that scorer is reported as unavailable.
+- The GitHub Action reports a failed scan as a `::error::` annotation with the scan's first stderr lines (for example a missing `path`) instead of exiting without output.
+- `seo record` rejects dates that do not exist, such as `--start-date 2026-02-31` (previously stored after rolling over to March 3), and requires `--observed-at` to be an ISO 8601 date-time with a time zone.
 
 ### Security
 
+- URL scanning (`scan`, `audit`, `audit-site`, and the `--multi-ai` page fetch) now rejects non-public addresses that the old pattern missed: `[::1]`, `[::]`, `localhost.` and `*.localhost`, `0.0.0.0`, IPv4-mapped and NAT64 IPv6 literals, IPv6 link-local and unique-local ranges, CGNAT, multicast and reserved IPv4 ranges. Hostnames are also resolved before each request and each redirect hop, and a hostname that resolves to a non-public address is rejected. The resolved address is not pinned for the connection, so DNS answers that change between the check and the request are not covered. The `--multi-ai` path previously fetched the page a second time with automatic redirects and no address check.
+- Browser rendering of script-heavy pages keeps Chrome's sandbox unless the process runs as root or `GEO_CHROME_NO_SANDBOX=1` is set, and requests made by the rendered page (redirects and subresources) to non-public literal addresses are aborted.
 - Updated the locked `ws` (pulled in by `puppeteer-core`) from 8.21.3 to 8.23.2 to address GHSA-37g9-w4hg-h9qr (memory exhaustion through unbounded automatic pong responses). The published dependency range (`ws: ^8.21.3` via `puppeteer-core`) allows patched `ws` versions, so no manifest change is needed. Consumers with an affected `ws` version in their own lockfile need to update that resolution.
 
 ## 0.12.0 (2026-10-18)

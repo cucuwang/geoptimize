@@ -1,7 +1,8 @@
-import { spawn, exec } from 'node:child_process';
+import { exec } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { AiScorerResult, AiSource, DimensionScores } from './types.js';
 import { buildScoringPrompt, parseAiResponse } from './ai-prompt.js';
+import { runWithStdin } from './stdin-runner.js';
 
 const execAsync = promisify(exec);
 
@@ -81,32 +82,12 @@ export async function scoreWithExternalCLI(
   }
 }
 
-function runWithStdin(cmd: string, input: string): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, [], {
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: TIMEOUT_MS,
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (d: Buffer) => { stdout += d.toString(); });
-    child.stderr.on('data', (d: Buffer) => { stderr += d.toString(); });
-    child.on('close', (code) => {
-      if (code === 0) resolve(stdout);
-      else reject(new Error(`${cmd} exited with code ${code}: ${stderr.slice(0, 200)}`));
-    });
-    child.on('error', reject);
-    child.stdin.write(input);
-    child.stdin.end();
-  });
-}
-
 async function runGemini(prompt: string): Promise<string> {
-  return runWithStdin('gemini', prompt);
+  return runWithStdin('gemini', prompt, TIMEOUT_MS);
 }
 
 async function runCopilot(prompt: string): Promise<string> {
-  return runWithStdin('copilot', prompt);
+  return runWithStdin('copilot', prompt, TIMEOUT_MS);
 }
 
 export async function scoreWithAllAvailable(

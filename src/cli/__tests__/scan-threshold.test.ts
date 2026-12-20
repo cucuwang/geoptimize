@@ -5,6 +5,11 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { scanFile } from '../../core/scanner.js';
 
+// Keep URL tests offline: every hostname resolves to one fixed public address.
+vi.mock('node:dns/promises', () => ({
+  lookup: async () => [{ address: '93.184.215.14', family: 4 }],
+}));
+
 vi.mock('../../core/external-scorers.js', () => ({
   detectAvailableCLIs: vi.fn(async () => ({ gemini: true, copilot: false })),
   scoreWithAllAvailable: vi.fn(async () => [{

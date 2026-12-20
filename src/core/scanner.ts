@@ -19,6 +19,7 @@ import type {
   ScanOptions,
 } from './types.js';
 import { allRules } from './rules.js';
+import { assertPublicUrl, BLOCKED_ADDRESS_MESSAGE, isBlockedHostname, shouldDisableChromeSandbox } from './url-safety.js';
 import { extractJsonLd } from './json-ld.js';
 export const SCORING_VERSION = 'readiness-v0.6.1-details-v1';
 
@@ -327,14 +328,9 @@ function validateUrl(raw: string): URL {
     throw new Error(`Unsupported scheme: ${u.protocol}. Only http and https are allowed.`);
   }
   if (isBlockedHostname(u.hostname)) {
-    throw new Error('Scanning private/loopback addresses is not allowed.');
+    throw new Error(BLOCKED_ADDRESS_MESSAGE);
   }
   return u;
-}
-
-function isBlockedHostname(hostname: string): boolean {
-  const blocked = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|localhost$)/i;
-  return blocked.test(hostname);
 }
 
 export interface RedirectHop {
@@ -371,6 +367,7 @@ async function fetchWithSafeRedirects(
   const redirects: RedirectHop[] = [];
 
   for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
+    await assertPublicUrl(currentUrl);
     const response = await fetch(currentUrl, { ...init, redirect: 'manual' });
     if (response.status < 300 || response.status >= 400) {
       return { response, finalUrl: currentUrl.toString(), redirects };
@@ -423,10 +420,26 @@ async function fetchWithPuppeteer(url: string): Promise<{ html: string; rendered
     const browser = await puppeteer.default.launch({
       headless: true,
       executablePath: chromePath,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
+      // Keep Chrome's sandbox for untrusted pages. Chrome refuses to start as
+      // root with the sandbox, so only root (typical containers) or an
+      // explicit GEO_CHROME_NO_SANDBOX=1 opts out.
+      args: shouldDisableChromeSandbox() ? ['--no-sandbox', '--disable-setuid-sandbox'] : [],
     });
     try {
       const page = await browser.newPage();
+      // The browser follows redirects and loads subresources on its own, so
+      // every request it makes gets the same literal-address policy.
+      await page.setRequestInterception(true);
+      page.on('request', (request) => {
+        let blocked = true;
+        try {
+          const target = new URL(request.url());
+          if (target.protocol === 'http:' || target.protocol === 'https:') blocked = isBlockedHostname(target.hostname);
+          else blocked = !['data:', 'blob:', 'about:'].includes(target.protocol);
+        } catch { /* unparsable URL stays blocked */ }
+        if (blocked) void request.abort('blockedbyclient');
+        else void request.continue();
+      });
       await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
       const html = await page.content();
       return { html, rendered: true };

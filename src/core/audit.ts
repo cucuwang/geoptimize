@@ -98,7 +98,11 @@ function checkHttp(context: AuditContext): AuditCheck {
 }
 
 function checkTitle(doc: ParsedDocument, context: AuditContext): AuditCheck {
-  const observedTitle = context.rendering === 'markdown' ? doc.title : (doc.documentTitle ?? '');
+  // Markdown's doc.title falls back to the file URL, so read the real sources:
+  // a frontmatter title, then the first H1.
+  const observedTitle = context.rendering === 'markdown'
+    ? (doc.documentTitle?.trim() || doc.headings.find((heading) => heading.level === 1)?.text || '')
+    : (doc.documentTitle ?? '');
   const status: AuditStatus = observedTitle.trim() ? 'PASS' : 'FAIL';
 
   return makeCheck(
@@ -266,7 +270,8 @@ function checkCanonical(doc: ParsedDocument, context: AuditContext): AuditCheck 
   }
 
   const declared = canonicals[0];
-  const canonical = resolveCanonical(declared, baseUrl);
+  // new URL('', base) is the base itself, so an empty href must not resolve.
+  const canonical = declared.trim() === '' ? null : resolveCanonical(declared, baseUrl);
   if (!baseUrl && declared.trim() !== '' && canonical === null && !/^[a-z][a-z\d+.-]*:/i.test(declared)) {
     return makeCheck(
       'canonical-link',

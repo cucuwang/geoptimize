@@ -32,8 +32,24 @@ run_geoptimize() {
   fi
 }
 
-REPORT=$(run_geoptimize scan "$INPUT_PATH" --dir --json 2>/dev/null)
-SCORE=$(printf '%s' "$REPORT" | node -e "const fs=require('node:fs');const r=JSON.parse(fs.readFileSync(0,'utf8'));const s=r?.overall?.total;if(!Number.isInteger(s)||s<0||s>100)process.exit(2);console.log(s)")
+# Escape data for a workflow command so scan output cannot start a new command.
+escape_workflow_data() {
+  node -e 'process.stdout.write(process.argv[1].replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A"))' "$1"
+}
+
+SCAN_STDERR=$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/geoptimize-scan.XXXXXX")
+trap 'rm -f "$SCAN_STDERR"' EXIT
+SCAN_STATUS=0
+REPORT=$(run_geoptimize scan "$INPUT_PATH" --dir --json 2>"$SCAN_STDERR") || SCAN_STATUS=$?
+if [ "$SCAN_STATUS" -ne 0 ]; then
+  SCAN_ERROR=$(head -n 5 "$SCAN_STDERR")
+  echo "::error::geoptimize scan exited $SCAN_STATUS: $(escape_workflow_data "${SCAN_ERROR:-no error output}")"
+  exit 1
+fi
+if ! SCORE=$(printf '%s' "$REPORT" | node -e "const fs=require('node:fs');const r=JSON.parse(fs.readFileSync(0,'utf8'));const s=r?.overall?.total;if(!Number.isInteger(s)||s<0||s>100)process.exit(2);console.log(s)" 2>/dev/null); then
+  echo "::error::geoptimize scan did not return a valid overall score"
+  exit 1
+fi
 
 echo "score=$SCORE" >> "$GITHUB_OUTPUT"
 {

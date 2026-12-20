@@ -89,6 +89,25 @@ describe('generateJsonLd', () => {
     expect(article.author.name).toBe('Jane');
   });
 
+  it.each([
+    ['an @type array', [{ '@context': 'https://schema.org', '@type': ['Article', 'WebPage'] }, { '@type': ['BreadcrumbList'] }]],
+    ['@graph nodes', [{ '@context': 'https://schema.org', '@graph': [{ '@type': 'Article' }, { '@type': 'BreadcrumbList' }] }]],
+  ])('does not add Article or BreadcrumbList already declared through %s', (_label, jsonLd) => {
+    const doc: ParsedDocument = {
+      url: 'test',
+      title: 'Test Article',
+      html: '<article><h1>Test Article</h1><h2>Section One</h2><p>First.</p><p>Second.</p><p>Third.</p></article>',
+      headings: [{ level: 1, text: 'Test Article' }, { level: 2, text: 'Section One' }],
+      paragraphs: ['First.', 'Second.', 'Third.'],
+      jsonLd: jsonLd as ParsedDocument['jsonLd'],
+      metaTags: { author: 'Jane', 'article:published_time': '2026-08-15' },
+      links: [{ href: '/docs', text: 'Docs' }, { href: '/docs/guide', text: 'Guide' }] as ParsedDocument['links'],
+      rawText: 'Test content.',
+    };
+
+    expect(generateJsonLd(doc)).toEqual([]);
+  });
+
   it('does not infer Article schema without explicit article metadata', () => {
     const doc: ParsedDocument = {
       url: 'test',

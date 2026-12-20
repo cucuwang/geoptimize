@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { auditSite, parseRobotsTxt, parseSitemapDocument, robotsAllows } from '../site-audit.js';
 
+// Keep URL tests offline: every hostname resolves to one fixed public address.
+vi.mock('node:dns/promises', () => ({
+  lookup: async () => [{ address: '93.184.215.14', family: 4 }],
+}));
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -120,7 +125,7 @@ describe('auditSite', () => {
     expect(report.findings).toEqual([]);
   });
 
-  async function canonicalTargetFixture(mode: 'chain' | 'cycle' | 'meta-noindex' | 'header-noindex' | 'redirect' | 'missing' | 'multiple' | 'valid') {
+  async function canonicalTargetFixture(mode: 'chain' | 'cycle' | 'meta-noindex' | 'header-noindex' | 'redirect' | 'missing' | 'multiple' | 'valid' | 'preview-none') {
     const source = '/contact/?service=ai';
     const target = '/contact/';
     const final = '/final/';
@@ -128,7 +133,7 @@ describe('auditSite', () => {
       const url = new URL(String(input));
       if (url.pathname === '/robots.txt') return new Response('', { status: 404 });
       if (url.pathname === '/sitemap.xml') {
-        const listed = ['/', ...(mode === 'valid' ? [target] : mode === 'redirect' || mode === 'chain' ? [final] : [])];
+        const listed = ['/', ...(mode === 'valid' || mode === 'preview-none' ? [target] : mode === 'redirect' || mode === 'chain' ? [final] : [])];
         return new Response(`<urlset>${listed.map(p => `<url><loc>https://example.com${p}</loc></url>`).join('')}</urlset>`);
       }
       const path = url.pathname + url.search;
@@ -143,10 +148,12 @@ describe('auditSite', () => {
       const canonicalTag = `<link rel="canonical" href="${canonical}">`;
       const headers: Record<string, string> = { 'content-type': 'text/html' };
       if (isTarget && mode === 'header-noindex') headers['x-robots-tag'] = 'noindex';
+      if (isTarget && mode === 'preview-none') headers['x-robots-tag'] = 'max-snippet: none';
       return new Response(`<html lang="en"><head><title>${home ? 'Home' : 'Contact'}</title>
         ${isTarget && mode === 'missing' ? '' : canonicalTag}
         ${isTarget && mode === 'multiple' ? canonicalTag : ''}
         ${isTarget && mode === 'meta-noindex' ? '<meta name="robots" content="noindex">' : ''}
+        ${isTarget && mode === 'preview-none' ? '<meta name="robots" content="index, follow, max-image-preview: none">' : ''}
         </head><body>${home ? [source, target].map(p => `<a href="${p}">Contact</a>`).join('') : ''}</body></html>`,
       { headers });
     });
@@ -175,13 +182,21 @@ describe('auditSite', () => {
     },
   );
 
-  it('preserves exemptions for a direct 200 indexable self-canonical target', async () => {
-    const report = await canonicalTargetFixture('valid');
+  it.each(['valid', 'preview-none'] as const)('preserves exemptions for a direct 200 indexable self-canonical target: %s', async (mode) => {
+    const report = await canonicalTargetFixture(mode);
     expect(report.metricEvidenceVersion).toBe('1.1');
     for (const id of ['canonical-consistency', 'duplicate-titles', 'sitemap-consistency']) {
       expect(report.checks.find(c => c.id === id)?.status).toBe('PASS');
     }
     expect(report.findings).toEqual([]);
+  });
+
+  it('treats an empty canonical href as malformed instead of a self-canonical', async () => {
+    const report = await canonicalFixture(200, '');
+    expect(report.checks.find(c => c.id === 'canonical-consistency')?.status).toBe('FAIL');
+    expect(report.findings).toContainEqual({
+      kind: 'malformed-canonical', target: 'https://example.com/contact/?service=ai -> (empty href)',
+    });
   });
 
   it.each([404, null, 201])('retains canonical, title and sitemap findings for an invalid target: %s', async (status) => {

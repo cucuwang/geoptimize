@@ -39,6 +39,7 @@ run_case invalid-threshold false invalid 2
 run_case invalid-threshold-high false 101 2
 run_case invalid-choice sometimes 60 2
 run_case sample-advisory false 100 0 "$SAMPLE_FIXTURE"
+run_case missing-path false 60 1 "$TEST_ROOT/does-not-exist"
 
 grep -Eq '^score=[0-9]+$' "$TEST_ROOT/advisory.output"
 grep -q '^report<<GEOPTIMIZE_REPORT$' "$TEST_ROOT/advisory.output"
@@ -48,5 +49,8 @@ grep -Eq '^score=[0-9]+$' "$TEST_ROOT/sample-advisory.output"
 grep -q '^report<<GEOPTIMIZE_REPORT$' "$TEST_ROOT/sample-advisory.output"
 grep -q 'geoptimize advisory mode' "$TEST_ROOT/advisory.log"
 grep -q 'geoptimize blocking mode' "$TEST_ROOT/blocking-fails.log"
+grep -q '^::error::geoptimize scan exited [1-9][0-9]*: ' "$TEST_ROOT/missing-path.log"
+[ "$(grep -c '^::' "$TEST_ROOT/missing-path.log")" -eq 1 ]
+[ ! -s "$TEST_ROOT/missing-path.output" ]
 
 echo "Action contract checks passed."

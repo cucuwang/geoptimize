@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { audit, auditDocument } from '../audit.js';
 import { parseHtml, parseMarkdown } from '../scanner.js';
 
+// Keep URL tests offline: every hostname resolves to one fixed public address.
+vi.mock('node:dns/promises', () => ({
+  lookup: async () => [{ address: '93.184.215.14', family: 4 }],
+}));
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -137,6 +142,22 @@ describe('auditDocument', () => {
     expect(report.checks.find((check) => check.id === 'canonical-link')?.status).toBe('N/A');
     expect(report.checks.find((check) => check.id === 'link-discovery')?.status).toBe('PASS');
   });
+
+  it.each([
+    ['frontmatter title', '---\ntitle: From Frontmatter\n---\n\nBody text.', 'PASS', 'From Frontmatter'],
+    ['first H1', '## Intro\n\n# From Heading\n\nBody text.', 'PASS', 'From Heading'],
+    ['no title or H1', '## Only a subheading\n\nBody text.', 'FAIL', null],
+    ['blank frontmatter title and no H1', '---\ntitle: "  "\n---\n\nBody text.', 'FAIL', null],
+  ])('reads the Markdown document title from the %s', (_label, markdown, status, title) => {
+    const report = auditDocument(parseMarkdown(markdown, 'plain.md'), {
+      target: { type: 'file', input: 'plain.md' },
+      rendering: 'markdown',
+    });
+    const check = report.checks.find((entry) => entry.id === 'document-title');
+
+    expect(check?.status).toBe(status);
+    expect(check?.evidence[0]?.observed).toMatchObject({ title });
+  });
 });
 
 describe('audit', () => {
@@ -166,6 +187,17 @@ describe('audit', () => {
     const httpEvidence = report.checks.find((check) => check.id === 'http-status')?.evidence[0].observed;
     expect(httpEvidence).toMatchObject({ status: 200, redirectCount: 1, contentType: 'text/html' });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['', '   '])('fails an empty canonical href (%j) instead of resolving it to the final URL', async (href) => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      `<html lang="en"><head><title>Guide</title><link rel="canonical" href="${href}"></head><body><h1>Guide</h1></body></html>`,
+      { status: 200, headers: { 'content-type': 'text/html' } },
+    )));
+
+    const report = await audit({ type: 'url', path: 'https://example.com/guide' });
+
+    expect(report.checks.find((check) => check.id === 'canonical-link')?.status).toBe('FAIL');
   });
 
   it('rejects directory targets until a bounded crawl contract exists', async () => {
