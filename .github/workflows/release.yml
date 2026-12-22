@@ -74,6 +74,26 @@ jobs:
           npm publish "$RUNNER_TEMP/release-assets/geoptimize-${RELEASE_TAG#v}.tgz" --access public --provenance --ignore-scripts
       - name: Finalize the fully populated release
         run: gh release edit "$RELEASE_TAG" --draft=false --latest
+  verify:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release-assets
       - name: Verify public npm, GitHub and tag alignment
         run: |
           sha=$(jq -r .sha256 "$RUNNER_TEMP/release-assets/candidate.json")

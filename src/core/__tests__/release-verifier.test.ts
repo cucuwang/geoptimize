@@ -40,6 +40,10 @@ function runVerifier(
         MOCK_RELEASE_PRERELEASE: 'false',
         MOCK_MISSING_BINARY: '',
         MOCK_NPM_ARGS_FILE: join(dirname(mockBin), 'npm-args.txt'),
+        MOCK_CURL_ARGS_FILE: join(dirname(mockBin), 'curl-args.txt'),
+        MOCK_CURL_STDIN_HEADER_FILE: join(dirname(mockBin), 'curl-stdin-header.txt'),
+        GH_TOKEN: '',
+        GITHUB_TOKEN: '',
         ...overrides,
       },
     });
@@ -80,10 +84,18 @@ describe('public release verifier', () => {
 set -euo pipefail
 output_file=
 url=
+has_auth=0
+printf '%s\n' "$*" >> "$MOCK_CURL_ARGS_FILE"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) output_file=$2; shift 2 ;;
     -w) shift 2 ;;
+    -H)
+      if [ "$2" = '@-' ]; then
+        cat > "$MOCK_CURL_STDIN_HEADER_FILE"
+        if grep -q '^Authorization: Bearer ' "$MOCK_CURL_STDIN_HEADER_FILE"; then has_auth=1; fi
+      fi
+      shift 2 ;;
     -*) shift ;;
     *) url=$1; shift ;;
   esac
@@ -98,6 +110,11 @@ case "$url" in
     cp "$MOCK_TARBALL_PATH" "$output_file"
     ;;
   https://api.github.com/repos/cucuwang/geoptimize/releases/tags/v${expectedVersion})
+    if [ "\${MOCK_RELEASE_REQUIRE_TOKEN:-0}" = "1" ] && [ "$has_auth" != "1" ]; then
+      printf '{"message":"API rate limit exceeded"}' > "$output_file"
+      printf '403'
+      exit 0
+    fi
     printf '{"tag_name":"v${expectedVersion}","draft":%s,"prerelease":%s}' "$MOCK_RELEASE_DRAFT" "$MOCK_RELEASE_PRERELEASE" > "$output_file"
     printf '200'
     ;;
@@ -235,6 +252,41 @@ done
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('FAIL: GitHub Release is not a published non-prerelease');
+  });
+
+  it('sends GH_TOKEN to the GitHub Release lookup on stdin, never in argv', async () => {
+    const token = 'ghs_test-token-value';
+    const result = await runVerifier(mockBin, tarballPath, expectedTarballHash, {
+      GH_TOKEN: token,
+      MOCK_RELEASE_REQUIRE_TOKEN: '1',
+    });
+    const curlArgs = await readFile(join(testRoot, 'curl-args.txt'), 'utf8');
+    const stdinHeader = await readFile(join(testRoot, 'curl-stdin-header.txt'), 'utf8');
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PASS: GitHub Release is published');
+    expect(stdinHeader).toBe(`Authorization: Bearer ${token}\n`);
+    expect(curlArgs).not.toContain(token);
+    expect(curlArgs).toContain('-H @-');
+  });
+
+  it('falls back to GITHUB_TOKEN when GH_TOKEN is unset', async () => {
+    const result = await runVerifier(mockBin, tarballPath, expectedTarballHash, {
+      GITHUB_TOKEN: 'ghs_fallback-token',
+      MOCK_RELEASE_REQUIRE_TOKEN: '1',
+    });
+
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('PASS: GitHub Release is published');
+  });
+
+  it('makes an anonymous Release lookup without a token and reports a rate-limit status', async () => {
+    const result = await runVerifier(mockBin, tarballPath, expectedTarballHash, { MOCK_RELEASE_REQUIRE_TOKEN: '1' });
+    const curlArgs = await readFile(join(testRoot, 'curl-args.txt'), 'utf8');
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('FAIL: GitHub Release lookup returned HTTP 403');
+    expect(curlArgs).not.toContain('@-');
   });
 
   it('fails closed when public repository identity changes', async () => {
