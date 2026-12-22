@@ -4,6 +4,10 @@ All notable user-visible changes will be documented here. The project follows Se
 
 ## Unreleased
 
+### Security
+
+- The repository lockfile now resolves `parse5` 8.1.1 ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)) and `css-what` 8.1.0 ([GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff)) through npm `overrides`, because `cheerio` 1.2.0 still requires the older major versions. npm applies `overrides` only from the root project: projects that install `geoptimize` need the same `overrides` entries until `cheerio` updates its ranges.
+
 ### Fixed
 
 - The release workflow verifies the public npm package and GitHub Release in a separate job with read-only permissions, and the public verifier sends `GH_TOKEN` or `GITHUB_TOKEN` (on stdin, never in the command line) to the GitHub Release lookup. Anonymous lookups from shared CI runners could return HTTP 403 and mark a successful release as failed.

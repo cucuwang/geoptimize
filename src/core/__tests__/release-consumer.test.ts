@@ -148,6 +148,27 @@ describe('release consumer preparation', () => {
     }
   });
 
+  it('copies packed overrides into the consumer root', async () => {
+    const fixtureManifest = {
+      name: 'geoptimize',
+      version: packageVersion,
+      license: 'MIT',
+      dependencies: {},
+      overrides: { parse5: '^8.1.1' },
+    };
+    const tarballPath = await makeTarball(testRoot, fixtureManifest);
+    const fixtureLockPath = await makeFixtureLock(testRoot, fixtureManifest);
+    const consumerPath = join(testRoot, 'consumer');
+    const result = await run(
+      process.execPath,
+      [helper, tarballPath, consumerPath, fixtureLockPath, sha256(tarballPath)],
+      testRoot,
+    );
+    expect(result.code, result.stderr).toBe(0);
+    const consumerPackage = JSON.parse(await readFile(join(consumerPath, 'package.json'), 'utf8')) as Record<string, any>;
+    expect(consumerPackage.overrides).toEqual({ parse5: '^8.1.1' });
+  });
+
   it('rejects a mismatched SHA-256 before creating consumer metadata', async () => {
     const tarballPath = join(testRoot, 'candidate.tgz');
     await writeFile(tarballPath, 'not a tarball', 'utf8');
