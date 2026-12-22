@@ -281,6 +281,12 @@ export function prepareReleaseConsumer(tarballArg, consumerArg, sourceLockArg, e
     private: true,
     dependencies: { [PACKAGE_NAME]: `file:${tarballPath}` },
   };
+  // npm honours overrides only from the root project, so the consumer needs its own
+  // copy for `npm ci` to accept the overridden versions in the canonical lock.
+  if (manifest.overrides !== undefined) {
+    if (!isRecord(manifest.overrides)) fail('Packed package manifest.overrides must be a JSON object');
+    consumerPackage.overrides = manifest.overrides;
+  }
   const lockPackages = {
     '': {
       name: consumerPackage.name,
