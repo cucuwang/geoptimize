@@ -1,7 +1,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { scanDirectory, parseHtml, parseMarkdown } from '../core/scanner.js';
-import { generate } from '../core/generator.js';
+import { generate, publishedOnly } from '../core/generator.js';
 import type { ParsedDocument, SiteInfo } from '../core/types.js';
 
 export function geoPlugin(options?: { silent?: boolean; outDir?: string }) {
@@ -28,13 +28,18 @@ export function geoPlugin(options?: { silent?: boolean; outDir?: string }) {
         } catch { /* skip unreadable */ }
       }
 
+      const published = publishedOnly(report, pages);
+      const leftOut = report.pages.length - published.report.pages.length;
+      if (leftOut > 0 && !options?.silent) console.log(`[geoptimize] Left ${leftOut} draft, private or noindex page(s) out of the artifacts.`);
+      if (published.report.pages.length === 0) return;
+
       const siteInfo: SiteInfo = {
-        name: pages[0]?.title?.split('|')[0]?.trim() || 'Site',
-        description: pages[0]?.metaTags?.description || '',
+        name: published.pages[0]?.title?.split('|')[0]?.trim() || 'Site',
+        description: published.pages[0]?.metaTags?.description || '',
         baseUrl: outDir,
       };
 
-      const output = generate(report, pages, siteInfo);
+      const output = generate(published.report, published.pages, siteInfo);
       await writeFile(join(outDir, 'llms.txt'), output.llmsTxt, 'utf-8');
       await writeFile(join(outDir, 'llms-full.txt'), output.llmsFullTxt, 'utf-8');
       if (output.jsonLd.length > 0) {

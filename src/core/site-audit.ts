@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadDocument } from './html-load.js';
 import { fetchUrlResource, parseHtml, type UrlResource } from './scanner.js';
 import { hreflangPage, reciprocalHreflang } from './static-audit.js';
 import type {
@@ -148,7 +148,7 @@ export function parseRobotsTxt(text: string, userAgent = SITE_AUDIT_USER_AGENT):
 }
 
 export function parseSitemapDocument(xml: string): SitemapParseResult {
-  const $ = cheerio.load(xml, { xmlMode: true });
+  const $ = loadDocument(xml, { xmlMode: true });
   if ($('sitemapindex').length > 0) {
     return {
       kind: 'index',

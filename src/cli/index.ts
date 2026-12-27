@@ -9,7 +9,7 @@ import { audit } from '../core/audit.js';
 import { parseSiteReport, summarizeSite } from '../core/site-metrics.js';
 import { parseScanReport, renderVisualReport } from '../core/visual-report.js';
 import { auditSite } from '../core/site-audit.js';
-import { generate } from '../core/generator.js';
+import { generate, publishedOnly } from '../core/generator.js';
 import { detectAvailableCLIs, scoreWithAllAvailable } from '../core/external-scorers.js';
 import { mergeScores } from '../core/merger.js';
 import { auditPath } from '../core/static-audit.js';
@@ -284,9 +284,18 @@ program
         }
       }
 
+      // Site name and description come from the first page, so drop unpublished pages first.
+      const published = publishedOnly(report, pages);
+      if (published.report.pages.length === 0) {
+        console.error(chalk.yellow('No artifacts generated: every page is marked draft, private or noindex.'));
+        process.exit(1);
+      }
+      const leftOut = report.pages.length - published.report.pages.length;
+      if (leftOut > 0) console.error(chalk.dim(`Left ${leftOut} draft, private or noindex page(s) out of the artifacts.`));
+
       const siteInfo: SiteInfo = {
-        name: detectSiteName(dir, report),
-        description: report.pages[0]?.title || 'Website',
+        name: detectSiteName(dir, published.report),
+        description: published.report.pages[0]?.title || 'Website',
         baseUrl: dir,
       };
 
@@ -296,7 +305,7 @@ program
         existingRobots = await readFile(join(dir, 'robots.txt'), 'utf-8');
       } catch { /* none */ }
 
-      const output = generate(report, pages, siteInfo, existingRobots);
+      const output = generate(published.report, published.pages, siteInfo, existingRobots);
 
       if (options.json) {
         console.log(JSON.stringify(output, null, 2));

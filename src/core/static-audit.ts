@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadDocument } from './html-load.js';
 import { extractJsonLd, formatJsonLdDiagnostic } from './json-ld.js';
 import { lstat, readFile, readdir } from 'node:fs/promises';
 import { extname, join, relative, resolve, sep } from 'node:path';
@@ -45,7 +45,7 @@ function httpUrl(value: string, base?: string): URL {
 
 /** Audits observed source HTML only; it neither fetches URLs nor changes the readiness score. */
 export function auditHtml(html: string, target: string, options: StaticAuditOptions = {}): StaticPageAudit {
-  const $ = cheerio.load(html, { sourceCodeLocationInfo: true });
+  const $ = loadDocument(html, { sourceCodeLocationInfo: true });
   const checks: StaticAuditCheck[] = [];
   const add = (id: string, status: StaticAuditStatus, evidence: string[], message: string,
     remediation: string | null, validation: string) => {
@@ -158,7 +158,7 @@ export function hreflangPage(html: string, url: string, normalizeDirectoryIndex 
     if (normalizeDirectoryIndex) value.pathname = value.pathname.replace(/\/index\.html?$/, '/');
     return value.href;
   };
-  const $ = cheerio.load(html);
+  const $ = loadDocument(html);
   const language = $('html').attr('lang')?.trim().toLowerCase() || '';
   const alternates = new Map<string, Set<string>>();
   $('link[hreflang][href]').each((_, el) => {

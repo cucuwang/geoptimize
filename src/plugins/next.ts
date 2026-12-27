@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { existsSync } from 'node:fs';
 import { scanDirectory, parseHtml, parseMarkdown } from '../core/scanner.js';
-import { generate } from '../core/generator.js';
+import { generate, publishedOnly } from '../core/generator.js';
 import type { ParsedDocument, SiteInfo } from '../core/types.js';
 
 interface NextConfig {
@@ -33,8 +33,13 @@ export function withGeo(nextConfig: NextConfig = {}, options?: { silent?: boolea
                 } catch { /* skip */ }
               }
 
+              const published = publishedOnly(report, pages);
+              const leftOut = report.pages.length - published.report.pages.length;
+              if (leftOut > 0 && !options?.silent) console.log(`[geoptimize] Left ${leftOut} draft, private or noindex page(s) out of the artifacts.`);
+              if (published.report.pages.length === 0) return;
+
               const siteInfo: SiteInfo = { name: 'Next.js Site', description: '', baseUrl: outDir };
-              const output = generate(report, pages, siteInfo);
+              const output = generate(published.report, published.pages, siteInfo);
               await writeFile(join(outDir, 'llms.txt'), output.llmsTxt, 'utf-8');
               await writeFile(join(outDir, 'llms-full.txt'), output.llmsFullTxt, 'utf-8');
               if (output.jsonLd.length > 0) {

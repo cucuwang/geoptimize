@@ -1,4 +1,4 @@
-import * as cheerio from 'cheerio';
+import { loadDocument } from './html-load.js';
 import matter from 'gray-matter';
 import { execSync } from 'node:child_process';
 import { accessSync } from 'node:fs';
@@ -27,7 +27,7 @@ export const SCORING_VERSION = 'readiness-v0.6.2-details-v1';
 // ── Parsers ────────────────────────────────────────────────────────
 
 export function parseHtml(html: string, url: string): ParsedDocument {
-  const $ = cheerio.load(html, { sourceCodeLocationInfo: true });
+  const $ = loadDocument(html, { sourceCodeLocationInfo: true });
 
   // Extract title
   const documentTitle = $('head > title').first().text().trim();

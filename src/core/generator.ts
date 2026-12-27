@@ -1,4 +1,5 @@
 import type { ScanReport, ParsedDocument, SiteInfo, GenerateOutput } from './types.js';
+import { hasNoindexDirective, robotsMetaValues } from './rules.js';
 
 const AI_CRAWLERS = [
   { name: 'GPTBot', description: 'OpenAI model-training crawler control' },
@@ -9,6 +10,37 @@ const AI_CRAWLERS = [
   { name: 'Applebot-Extended', description: 'Apple generative-model usage control' },
   { name: 'CCBot', description: 'Common Crawl control' },
 ];
+
+// YAML 1.2 keeps `yes`, `on` and quoted booleans as strings, so compare the text form.
+const isOn = (value: unknown): boolean => /^(?:true|yes|on|1)$/i.test(String(value).trim());
+const isOff = (value: unknown): boolean => /^(?:false|no|off|0)$/i.test(String(value).trim());
+
+/** True when the page itself says it is a draft, not public, or not for indexing. */
+export function isUnpublished(doc: ParsedDocument): boolean {
+  if (hasNoindexDirective(robotsMetaValues(doc))) return true;
+
+  const field: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(doc.frontmatter ?? {})) field[key.trim().toLowerCase()] = value;
+
+  if (['draft', 'private', 'unlisted', 'noindex'].some((key) => isOn(field[key]))) return true;
+  if (['published', 'publish', 'public', 'index'].some((key) => isOff(field[key]))) return true;
+  if (['status', 'visibility'].some((key) => /^(?:draft|private|unpublished|unlisted)$/i.test(String(field[key]).trim()))) return true;
+
+  const { robots } = field;
+  if (robots !== null && typeof robots === 'object' && !Array.isArray(robots)) {
+    return isOff((robots as Record<string, unknown>).index) || isOn((robots as Record<string, unknown>).noindex);
+  }
+  return hasNoindexDirective([robots].flat().map(String));
+}
+
+/** Drop unpublished pages from both the report and the parsed documents. */
+export function publishedOnly(report: ScanReport, pages: ParsedDocument[]): { report: ScanReport; pages: ParsedDocument[] } {
+  const unpublished = new Set(pages.filter(isUnpublished).map((page) => page.url));
+  return {
+    report: { ...report, pages: report.pages.filter((page) => !unpublished.has(page.url)) },
+    pages: pages.filter((page) => !unpublished.has(page.url)),
+  };
+}
 
 export function generateLlmsTxt(report: ScanReport, siteInfo: SiteInfo): string {
   const lines: string[] = [];
@@ -135,10 +167,11 @@ export function generateRobotsTxtSuggestions(existingRobots: string | null): str
 }
 
 export function generate(report: ScanReport, pages: ParsedDocument[], siteInfo: SiteInfo, existingRobots?: string | null): GenerateOutput {
+  const published = publishedOnly(report, pages);
   return {
-    llmsTxt: generateLlmsTxt(report, siteInfo),
-    llmsFullTxt: generateLlmsFullTxt(report, pages),
-    jsonLd: pages.flatMap((p) => generateJsonLd(p)),
+    llmsTxt: generateLlmsTxt(published.report, siteInfo),
+    llmsFullTxt: generateLlmsFullTxt(published.report, published.pages),
+    jsonLd: published.pages.flatMap((p) => generateJsonLd(p)),
     robotsTxtSuggestions: generateRobotsTxtSuggestions(existingRobots ?? null),
   };
 }

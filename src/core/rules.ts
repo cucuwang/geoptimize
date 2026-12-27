@@ -457,6 +457,20 @@ const llmsTxtPresence: ScoringRule = {
   },
 };
 
+// Every robots and googlebot meta value counts, in any case. Parameter values
+// such as `max-image-preview: none` are bound first so only a standalone
+// `noindex` or `none` directive matches, as in audit.
+export function hasNoindexDirective(values: string[]): boolean {
+  const directives = values.join(', ')
+    .replace(/\b(max-snippet|max-image-preview|max-video-preview|unavailable_after):\s+/gi, '$1:');
+  return /(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(directives);
+}
+
+export function robotsMetaValues(doc: ParsedDocument): string[] {
+  return ['robots', 'googlebot'].flatMap((name) => doc.metaTagValues?.[name]
+    ?? (doc.metaTags[name] ? [doc.metaTags[name]] : []));
+}
+
 const robotsTxtAiConfig: ScoringRule = {
   id: 'robots-txt-ai-config',
   dimension: 'aiMetadata',
@@ -465,16 +479,7 @@ const robotsTxtAiConfig: ScoringRule = {
     const suggestions: Suggestion[] = [];
 
     // This rule checks meta robots and hints; actual robots.txt checking is done at directory/URL level
-    // Every robots and googlebot meta value counts, in any case. Parameter values
-    // such as `max-image-preview: none` are bound first so only a standalone
-    // `noindex` or `none` directive matches, as in audit.
-    const robotsValues = ['robots', 'googlebot'].flatMap((name) => doc.metaTagValues?.[name]
-      ?? (doc.metaTags[name] ? [doc.metaTags[name]] : []));
-    const robotsMeta = robotsValues.join(', ')
-      .replace(/\b(max-snippet|max-image-preview|max-video-preview|unavailable_after):\s+/gi, '$1:');
-    const hasNoindex = /(?:^|[,\s])(?:noindex|none)(?:$|[,\s])/i.test(robotsMeta);
-
-    if (hasNoindex) {
+    if (hasNoindexDirective(robotsMetaValues(doc))) {
       return {
         score: 0,
         maxScore: 8,
