@@ -10,6 +10,7 @@ import { parseSiteReport, summarizeSite } from '../core/site-metrics.js';
 import { parseScanReport, renderVisualReport } from '../core/visual-report.js';
 import { auditSite } from '../core/site-audit.js';
 import { generate, publishedOnly } from '../core/generator.js';
+import { staleArtifactsWarning, writeArtifacts } from '../core/artifacts.js';
 import { detectAvailableCLIs, scoreWithAllAvailable } from '../core/external-scorers.js';
 import { mergeScores } from '../core/merger.js';
 import { auditPath } from '../core/static-audit.js';
@@ -288,6 +289,8 @@ program
       const published = publishedOnly(report, pages);
       if (published.report.pages.length === 0) {
         console.error(chalk.yellow('No artifacts generated: every page is marked draft, private or noindex.'));
+        const stale = staleArtifactsWarning(options.out || dir);
+        if (stale) console.error(chalk.yellow(stale));
         process.exit(1);
       }
       const leftOut = report.pages.length - published.report.pages.length;
@@ -344,14 +347,7 @@ program
       }
 
       // Write files
-      await writeFile(join(outDir, 'llms.txt'), output.llmsTxt, 'utf-8');
-      await writeFile(join(outDir, 'llms-full.txt'), output.llmsFullTxt, 'utf-8');
-
-      if (output.jsonLd.length > 0) {
-        const jsonLdDir = join(outDir, '_geo');
-        await mkdir(jsonLdDir, { recursive: true });
-        await writeFile(join(jsonLdDir, 'generated-schemas.json'), JSON.stringify(output.jsonLd, null, 2), 'utf-8');
-      }
+      await writeArtifacts(outDir, output);
 
       console.log(chalk.green.bold('\n✅ Generated optional discovery artifacts:\n'));
       console.log(`  ${chalk.white('llms.txt')}         — Experimental site summary (llmstxt.org proposal)`);

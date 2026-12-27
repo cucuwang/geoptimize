@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 
-const MAX_NESTING_DEPTH = 1024;
+// Scanning already overflows the call stack well below this, so no page that could be scanned is refused.
+const MAX_NESTING_DEPTH = 10_000;
 
 /**
  * Parse HTML or XML, refusing documents nested too deeply to query safely.

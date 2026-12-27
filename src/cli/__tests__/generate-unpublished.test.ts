@@ -59,3 +59,24 @@ it('fails without writing files when every page is a draft', async () => {
   expect(exit).toHaveBeenCalledWith(1);
   expect(existsSync(join(dir, 'llms.txt'))).toBe(false);
 });
+
+it('names the earlier files that remain when every page becomes a draft', async () => {
+  await writeFile(join(dir, 'llms.txt'), 'SECRET');
+  const { stderr, exit } = await runGenerate([], 'Existing files were not updated');
+  expect(exit).toHaveBeenCalledWith(1);
+  expect(stderr).toContain(join(dir, 'llms.txt'));
+  expect(stderr).not.toContain('llms-full.txt');
+});
+
+it('empties an earlier schema file when no schemas remain', async () => {
+  const draft = join(dir, 'a-draft.md');
+  await writeFile(join(dir, 'z-public.md'), '# Public\n\nPublic body.\n');
+  await writeFile(draft, '# Page\n\n[SECRET one](/a) [SECRET two](/b)\n');
+  await runGenerate([], 'robots.txt suggestions');
+  const schemas = join(dir, '_geo', 'generated-schemas.json');
+  expect(await readFile(schemas, 'utf8')).toContain('SECRET');
+
+  await writeFile(draft, '---\ndraft: true\n---\n[SECRET one](/a) [SECRET two](/b)\n');
+  await runGenerate([], 'robots.txt suggestions');
+  expect(JSON.parse(await readFile(schemas, 'utf8'))).toEqual([]);
+});

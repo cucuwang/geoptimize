@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generate, isUnpublished } from '../generator.js';
 import { parseHtml, parseMarkdown, scanDocument } from '../scanner.js';
 import { geoPlugin } from '../../plugins/vite.js';
@@ -26,6 +26,29 @@ describe('isUnpublished', () => {
     'status: published', 'index: 3', 'robots: index, follow', 'robots: "max-image-preview: none"', 'robots:\n  index: true',
   ])('keeps Markdown with %j', (frontmatter) => {
     expect(isUnpublished(markdown(frontmatter))).toBe(false);
+  });
+
+  const toml = (frontmatter: string) => parseMarkdown(`+++\n${frontmatter}\n+++\n# Page\n\ndraft = true\n`, 'page.md');
+
+  it.each([
+    'draft = true', 'draft=true # later', 'Draft = true', '"draft" = true', 'title = "Page"\r\ndraft = true\r', 'published = false',
+    'status = "draft"', "visibility = 'private'", 'robots = "noindex, nofollow"', 'robots = ["noindex", "nofollow"]',
+    'robots = {index = false}', 'robots.index = false', 'draft = true\n[params]\ndraft = false', '[params]\nprivate = true',
+    'tags = [\n  "a",\n]\ndraft = true', 'summary = """\n[x]\n"""\ndraft = true',
+  ])('leaves out TOML Markdown with %j', (frontmatter) => {
+    expect(isUnpublished(toml(frontmatter))).toBe(true);
+  });
+
+  it.each([
+    '', 'title = "Page"', 'draft = false', '# draft = true', 'title = "Why draft = true matters"', "title = 'draft = true'",
+    'summary = """\ndraft = true\n"""', 'my-draft = true', 'date = 2026-01-01T00:00:00Z', 'published = 2026-01-01', 'status = "published"',
+  ])('keeps TOML Markdown with %j', (frontmatter) => {
+    expect(isUnpublished(toml(frontmatter))).toBe(false);
+  });
+
+  it('reads TOML frontmatter only at the start of the file', () => {
+    expect(isUnpublished(parseMarkdown('\uFEFF+++\ndraft = true\n+++\nBody', 'page.md'))).toBe(true);
+    expect(isUnpublished(parseMarkdown('# Hugo\n\n+++\ndraft = true\n+++\n', 'page.md'))).toBe(false);
   });
 
   it('follows HTML robots and googlebot meta tags', () => {
@@ -78,6 +101,25 @@ describe('artifacts written to disk', () => {
       const text = await readFile(join(dir, name), 'utf8');
       expect(text).toContain('Public');
       expect(text).not.toContain('SECRET');
+    }
+  });
+
+  it.each(runners)('%s plugin empties an earlier schema file when no schemas remain', async (_name, run) => {
+    await writeFile(join(dir, 'z-public.md'), '# Public\n\nPublic body.\n');
+    await mkdir(join(dir, '_geo'));
+    await writeFile(join(dir, '_geo', 'generated-schemas.json'), '[{"name":"SECRET"}]');
+    await run();
+    expect(JSON.parse(await readFile(join(dir, '_geo', 'generated-schemas.json'), 'utf8'))).toEqual([]);
+  });
+
+  it.each(runners)('%s plugin warns about earlier files when every page is a draft', async (_name, run) => {
+    await writeFile(join(dir, 'llms.txt'), 'SECRET');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await run();
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(join(dir, 'llms.txt')));
+    } finally {
+      warn.mockRestore();
     }
   });
 

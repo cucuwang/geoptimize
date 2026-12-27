@@ -13,10 +13,11 @@ describe('deeply nested documents', () => {
     ['hreflangPage', () => hreflangPage(nested(100_000), 'https://example.com/')],
     ['parseSitemapDocument', () => parseSitemapDocument('<sitemapindex>'.repeat(100_000))],
   ])('%s refuses them quickly', (_name, run) => {
-    expect(run).toThrow('nested more than 1024 levels');
+    expect(run).toThrow('nested more than 10000 levels');
   });
 
-  it('still reads documents below the limit', () => {
-    expect(parseHtml(nested(1_000), 'page.html').rawText).toBe('text');
+  it('still reads documents that could be read before the limit existed', () => {
+    expect(parseHtml(nested(1_500), 'page.html').rawText).toBe('text');
+    expect(auditHtml(nested(5_000), 'page.html').target).toBe('page.html');
   });
 });

@@ -1,8 +1,9 @@
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 import { existsSync } from 'node:fs';
 import { scanDirectory, parseHtml, parseMarkdown } from '../core/scanner.js';
 import { generate, publishedOnly } from '../core/generator.js';
+import { staleArtifactsWarning, writeArtifacts } from '../core/artifacts.js';
 import type { ParsedDocument, SiteInfo } from '../core/types.js';
 
 interface NextConfig {
@@ -36,16 +37,16 @@ export function withGeo(nextConfig: NextConfig = {}, options?: { silent?: boolea
               const published = publishedOnly(report, pages);
               const leftOut = report.pages.length - published.report.pages.length;
               if (leftOut > 0 && !options?.silent) console.log(`[geoptimize] Left ${leftOut} draft, private or noindex page(s) out of the artifacts.`);
-              if (published.report.pages.length === 0) return;
+              if (published.report.pages.length === 0) {
+                // Shown even when silent: the build output may still expose unpublished text.
+                const stale = staleArtifactsWarning(outDir);
+                if (stale) console.warn(`[geoptimize] ${stale}`);
+                return;
+              }
 
               const siteInfo: SiteInfo = { name: 'Next.js Site', description: '', baseUrl: outDir };
               const output = generate(published.report, published.pages, siteInfo);
-              await writeFile(join(outDir, 'llms.txt'), output.llmsTxt, 'utf-8');
-              await writeFile(join(outDir, 'llms-full.txt'), output.llmsFullTxt, 'utf-8');
-              if (output.jsonLd.length > 0) {
-                await mkdir(join(outDir, '_geo'), { recursive: true });
-                await writeFile(join(outDir, '_geo', 'generated-schemas.json'), JSON.stringify(output.jsonLd, null, 2), 'utf-8');
-              }
+              await writeArtifacts(outDir, output);
               if (!options?.silent) {
                 console.log(`[geoptimize] Readiness score: ${report.overall.total}/100 (${report.pages.length} pages)`);
                 console.log(`[geoptimize] Generated optional artifacts: llms.txt, llms-full.txt${output.jsonLd.length ? ', _geo/generated-schemas.json' : ''}`);

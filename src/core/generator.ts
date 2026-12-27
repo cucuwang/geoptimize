@@ -15,12 +15,33 @@ const AI_CRAWLERS = [
 const isOn = (value: unknown): boolean => /^(?:true|yes|on|1)$/i.test(String(value).trim());
 const isOff = (value: unknown): boolean => /^(?:false|no|off|0)$/i.test(String(value).trim());
 
+// One `key = value` pair per match. Comments and multi-line strings are consumed whole so
+// text inside them is not read as a field.
+const TOML_PAIR = /#.*|(?<![\w-])([\w-]+)["']?[ \t]*=[ \t]*("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'[^'\n]*'|\[[^\]]*\]|[^\s,{}#]+)/g;
+
+/**
+ * Fields in Hugo-style TOML (`+++`) frontmatter, which gray-matter leaves in the body.
+ * Pairs from every table are returned separately, so a later table cannot hide a top-level `draft`.
+ */
+function tomlFields(markdown: string): Record<string, unknown>[] {
+  const lines = markdown.trimStart().split(/\r?\n/);
+  if (lines[0].trimEnd() !== '+++') return [];
+  const end = lines.findIndex((line, i) => i > 0 && line.trimEnd() === '+++');
+  const block = lines.slice(1, end === -1 ? undefined : end).join('\n');
+  return [...block.matchAll(TOML_PAIR)]
+    .filter(([, key]) => key !== undefined)
+    .map(([, key, value]) => ({ [key]: value.replace(/["'[\]]/g, ' ') }));
+}
+
 /** True when the page itself says it is a draft, not public, or not for indexing. */
 export function isUnpublished(doc: ParsedDocument): boolean {
-  if (hasNoindexDirective(robotsMetaValues(doc))) return true;
+  return hasNoindexDirective(robotsMetaValues(doc))
+    || [doc.frontmatter ?? {}, ...tomlFields(doc.markdown ?? '')].some(marksUnpublished);
+}
 
+function marksUnpublished(frontmatter: Record<string, unknown>): boolean {
   const field: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(doc.frontmatter ?? {})) field[key.trim().toLowerCase()] = value;
+  for (const [key, value] of Object.entries(frontmatter)) field[key.trim().toLowerCase()] = value;
 
   if (['draft', 'private', 'unlisted', 'noindex'].some((key) => isOn(field[key]))) return true;
   if (['published', 'publish', 'public', 'index'].some((key) => isOff(field[key]))) return true;
